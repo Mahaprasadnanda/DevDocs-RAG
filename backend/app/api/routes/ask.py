@@ -36,6 +36,8 @@ def ask_question(request: AskRequest):
         if request.retrieval_mode != "semantic":
             answer_kwargs["retrieval_mode"] = request.retrieval_mode
             answer_kwargs["rrf_k"] = request.rrf_k
+        if request.bm25_min_score is not None:
+            answer_kwargs["bm25_min_score"] = request.bm25_min_score
 
         response = rag_service.answer(**answer_kwargs)
         return response

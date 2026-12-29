@@ -12,6 +12,11 @@ class AskRequest(BaseModel):
         description="Retrieval backend: 'semantic', 'bm25', or 'hybrid'.",
     )
     rrf_k: int = Field(60, gt=0, le=1000, description="Reciprocal Rank Fusion constant k (for 'hybrid' mode).")
+    bm25_min_score: Optional[float] = Field(
+        None,
+        ge=0.0,
+        description="Optional minimum Okapi BM25 lexical score threshold (>= 0.0, for 'bm25' or 'hybrid' modes).",
+    )
 
 class SourceCitation(BaseModel):
     source_id: str = Field(..., description="Stable identifier used in citations, e.g. S1.")

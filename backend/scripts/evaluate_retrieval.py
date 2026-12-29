@@ -61,6 +61,19 @@ def _get_git_sha() -> str:
         return "unknown"
 
 
+def _is_git_working_tree_clean() -> Optional[bool]:
+    try:
+        out = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=str(backend_root.parent),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        return len(out.strip()) == 0
+    except Exception:
+        return None
+
+
 def _compute_file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -169,7 +182,13 @@ def run_evaluation(
     else:
         dataset = raw_dataset
 
+    git_sha_at_start = _get_git_sha()
+    git_clean_at_start = _is_git_working_tree_clean()
+
     effective_min_score = min_score if min_score is not None else settings.RETRIEVAL_MIN_SCORE
+    effective_bm25_min_score = (
+        min_score if (retrieval_backend == "bm25" and min_score is not None) else 0.0
+    )
 
     # Load index and build URL -> document_id mapping
     retrieval_service._ensure_loaded()
@@ -238,7 +257,7 @@ def run_evaluation(
             technology=tech_arg,
             retrieval_mode=retrieval_backend,
             rrf_k=rrf_k,
-            bm25_min_score=(min_score if (retrieval_backend == "bm25" and min_score is not None) else 0.0),
+            bm25_min_score=effective_bm25_min_score if retrieval_backend in ("bm25", "hybrid") else None,
         )
 
         e2e_latencies.append(timings["total_ms"])
@@ -326,7 +345,8 @@ def run_evaluation(
 
     summary: Dict[str, Any] = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "git_commit_sha": _get_git_sha(),
+        "git_commit_sha": git_sha_at_start,
+        "git_working_tree_clean": git_clean_at_start,
         "python_version": platform.python_version(),
         "dataset_path": str(dataset_file),
         "dataset_sha256": _compute_file_sha256(dataset_file),
@@ -339,7 +359,9 @@ def run_evaluation(
             "filter_mode": filter_mode,
             "rrf_k": rrf_k if retrieval_backend == "hybrid" else None,
             "top_k": top_k,
-            "min_score": effective_min_score,
+            "semantic_min_score": effective_min_score if retrieval_backend in ("semantic", "hybrid") else None,
+            "bm25_min_score": effective_bm25_min_score if retrieval_backend in ("bm25", "hybrid") else None,
+            "min_score": effective_min_score if retrieval_backend in ("semantic", "hybrid") else None,
             "metric_level": "document-level (deduplicated chunks)",
             "precision_denominator": "fixed K",
         },

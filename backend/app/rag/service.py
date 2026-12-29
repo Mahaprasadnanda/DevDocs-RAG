@@ -34,6 +34,7 @@ class RAGService:
         version: Optional[str] = None,
         retrieval_mode: str = "semantic",
         rrf_k: int = 60,
+        bm25_min_score: Optional[float] = None,
     ) -> AskResponse:
         """
         Orchestrate retrieval, grounded answer generation, and citation validation.
@@ -62,6 +63,8 @@ class RAGService:
         if retrieval_mode != "semantic":
             retrieve_kwargs["retrieval_mode"] = retrieval_mode
             retrieve_kwargs["rrf_k"] = rrf_k
+        if bm25_min_score is not None:
+            retrieve_kwargs["bm25_min_score"] = bm25_min_score
 
         results = self.retrieval_svc.retrieve(clean_query, **retrieve_kwargs)
 

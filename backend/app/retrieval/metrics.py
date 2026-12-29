@@ -95,13 +95,12 @@ def resolve_relevant_doc_ids(
             relevant_ids.add(str(doc_id).strip())
 
     raw_urls = list(expected_urls or [])
-    if raw_urls:
-        url_map = url_to_doc_ids or {}
+    if raw_urls and url_to_doc_ids is not None:
         for u in raw_urls:
             norm_u = normalize_url(u)
             if not norm_u:
                 continue
-            matched = url_map.get(norm_u)
+            matched = url_to_doc_ids.get(norm_u)
             if matched:
                 relevant_ids.update(matched)
             else:
@@ -260,11 +259,13 @@ def validate_dataset_ground_truth(
     url_to_doc_ids: Optional[Dict[str, Set[str]]] = None,
     check_splits: bool = False,
     raise_on_leakage: bool = False,
+    strict: bool = False,
 ) -> Dict[str, Any]:
     """
     Validate ground-truth annotations and split isolation across a dataset.
     Checks duplicate query IDs, empty queries, duplicate doc IDs, missing URLs,
     OOD label consistency, split names, and cross-split document/URL leakage.
+    When strict=True or raise_on_leakage=True, raises ValueError on any validation failure.
     """
     issues: List[Dict[str, Any]] = []
     valid_answerable = 0
@@ -330,10 +331,13 @@ def validate_dataset_ground_truth(
     leaked_docs = {d: sorted(s) for d, s in doc_splits.items() if len(s) > 1}
     leaked_urls = {u: sorted(s) for u, s in url_splits.items() if len(s) > 1}
 
-    if raise_on_leakage and (leaked_docs or leaked_urls or duplicate_query_ids):
+    if (strict or raise_on_leakage) and (
+        leaked_docs or leaked_urls or duplicate_query_ids or invalid_answerable > 0 or issues
+    ):
         raise ValueError(
             f"Dataset integrity/leakage failure: leaked_docs={len(leaked_docs)}, "
-            f"leaked_urls={len(leaked_urls)}, duplicate_query_ids={len(duplicate_query_ids)}"
+            f"leaked_urls={len(leaked_urls)}, duplicate_query_ids={len(duplicate_query_ids)}, "
+            f"invalid_answerable={invalid_answerable}, issues={len(issues)}"
         )
 
     return {

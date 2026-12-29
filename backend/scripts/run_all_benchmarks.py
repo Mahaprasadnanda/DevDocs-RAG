@@ -93,7 +93,8 @@ def main():
     lines = [
         "# DevDocs RAG — Retrieval & OOD Benchmark Report",
         "",
-        f"- **Git Commit:** `{base.get('git_commit_sha')}`",
+        f"- **Source Commit SHA:** `{base.get('git_commit_sha')}`",
+        f"- **Working Tree Clean at Run:** `{base.get('git_working_tree_clean')}`",
         f"- **Python Version:** `{base.get('python_version')}`",
         f"- **Dataset:** `benchmark_dataset_v2.json` (SHA-256: `{base.get('dataset_sha256')}`)",
         f"- **Embedding Model:** `{base['index_statistics']['model_name']}` ({base['index_statistics']['vector_dimension']}d)",
@@ -101,7 +102,7 @@ def main():
         "",
         "## 1. Validation Split (`val`, N=64) Threshold Calibration",
         "",
-        "| `min_score` | Recall@5 | MRR | OOD TPR (Recall) | In-Domain FRR | OOD F1 | Abstention Accuracy |",
+        "| Semantic `min_score` | Recall@5 | MRR | OOD TPR (Recall) | In-Domain FRR | OOD F1 | Abstention Accuracy |",
         "|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in val_calibration:
@@ -114,16 +115,18 @@ def main():
         "",
         "## 2. Held-Out Test Split (`test`, N=133: 120 in-domain, 13 OOD) Comparison",
         "",
-        "| Configuration | `min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Configuration | Semantic `min_score` | `bm25_min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
     for name, s in test_runs.items():
         rq = s["retrieval_quality"]
         aq = s["abstention_quality"]
-        ms = s["retrieval_parameters"]["min_score"] if s["retrieval_parameters"]["backend"] != "bm25" else 0.0
+        rp = s["retrieval_parameters"]
+        sem_ms = f"{rp['semantic_min_score']:.2f}" if rp.get("semantic_min_score") is not None else "—"
+        bm25_ms = f"{rp['bm25_min_score']:.2f}" if rp.get("bm25_min_score") is not None else "—"
         lat = s["latency_ms"]["end_to_end"]["median_p50"]
         lines.append(
-            f"| `{name}` | {ms:.2f} | {rq['recall_at_1']*100:.2f}% | {rq['recall_at_3']*100:.2f}% | {rq['recall_at_5']*100:.2f}% | "
+            f"| `{name}` | {sem_ms} | {bm25_ms} | {rq['recall_at_1']*100:.2f}% | {rq['recall_at_3']*100:.2f}% | {rq['recall_at_5']*100:.2f}% | "
             f"{rq['hit_rate_at_5']*100:.2f}% | {rq['precision_at_5']*100:.2f}% | {rq['mean_reciprocal_rank_mrr']:.4f} | "
             f"{rq['ndcg_at_5']:.4f} | {aq['ood_true_positive_rate']*100:.2f}% | {aq['in_domain_false_rejection_rate']*100:.2f}% | {aq['ood_f1']:.4f} | {lat:.2f} |"
         )
