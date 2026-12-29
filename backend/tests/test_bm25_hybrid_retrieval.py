@@ -118,9 +118,49 @@ def test_retrieval_service_bm25_and_hybrid_rrf():
     ood_res = svc.retrieve("ERR_MODULE_NOT_FOUND", top_k=3, min_score=0.30, retrieval_mode="hybrid")
     assert ood_res == []
 
-    # 4. Invalid mode
+    # 4. Invalid mode and thresholds
     with pytest.raises(ValueError, match="Invalid retrieval_mode"):
         svc.retrieve("test", retrieval_mode="invalid_mode")
+    with pytest.raises(ValueError, match="rrf_k"):
+        svc.retrieve("test", retrieval_mode="hybrid", rrf_k=0)
+    with pytest.raises(ValueError, match="min_score"):
+        svc.retrieve("test", min_score=1.5)
+    with pytest.raises(ValueError, match="bm25_min_score"):
+        svc.retrieve("test", retrieval_mode="bm25", bm25_min_score=-0.1)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "FastAPI Depends",
+        "React useEffect cleanup",
+        "Django get_object_or_404",
+        "Python async await",
+        "Flask request context",
+        "Node.js process.env",
+    ],
+)
+def test_bm25_technical_identifier_tokenization_and_scoring(query):
+    tokens = tokenize_technical_text(query)
+    assert len(tokens) >= 2
+    chunk = ChunkRecord(
+        chunk_id="tech_c1",
+        document_id="doc_tech",
+        source_url="https://example.dev/docs",
+        title="Technical Reference",
+        section_heading=query,
+        chunk_index=0,
+        text=f"Detailed documentation covering {query} and related patterns.",
+        char_count=65,
+        technology="fastapi",
+        doc_version="0.115",
+    )
+    bm25 = BM25Index()
+    bm25.build([chunk])
+    hits = bm25.search(query, top_k=1)
+    assert len(hits) == 1
+    assert hits[0][0] == 0
+    assert hits[0][1] > 0.0
 
 
 def test_run_evaluation_with_bm25_hybrid_and_compare(tmp_path):

@@ -23,25 +23,21 @@ def ask_question(request: AskRequest):
         )
 
     try:
-        if request.technology is not None or request.version is not None:
-            response = rag_service.answer(
-                query=request.query,
-                top_k=request.top_k,
-                min_score=request.min_score,
-                technology=request.technology,
-                version=request.version,
-            )
-        elif request.min_score is not None:
-            response = rag_service.answer(
-                query=request.query,
-                top_k=request.top_k,
-                min_score=request.min_score,
-            )
-        else:
-            response = rag_service.answer(
-                query=request.query,
-                top_k=request.top_k,
-            )
+        answer_kwargs = {
+            "query": request.query,
+            "top_k": request.top_k,
+        }
+        if request.min_score is not None:
+            answer_kwargs["min_score"] = request.min_score
+        if request.technology is not None:
+            answer_kwargs["technology"] = request.technology
+        if request.version is not None:
+            answer_kwargs["version"] = request.version
+        if request.retrieval_mode != "semantic":
+            answer_kwargs["retrieval_mode"] = request.retrieval_mode
+            answer_kwargs["rrf_k"] = request.rrf_k
+
+        response = rag_service.answer(**answer_kwargs)
         return response
     except IndexUnavailableError as e:
         logger.error(f"Vector index unavailable: {e}")

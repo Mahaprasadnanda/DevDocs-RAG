@@ -31,7 +31,9 @@ class RAGService:
         top_k: int = 8,
         min_score: Optional[float] = None,
         technology: Optional[str] = None,
-        version: Optional[str] = None
+        version: Optional[str] = None,
+        retrieval_mode: str = "semantic",
+        rrf_k: int = 60,
     ) -> AskResponse:
         """
         Orchestrate retrieval, grounded answer generation, and citation validation.
@@ -43,23 +45,25 @@ class RAGService:
             raise ValueError("top_k must be a positive integer.")
 
         clean_query = query.strip()
-        logger.info(f"Retrieving context for query: '{clean_query[:50]}...' with top_k={top_k}, tech={technology}")
+        logger.info(
+            f"Retrieving context for query: '{clean_query[:50]}...' with top_k={top_k}, "
+            f"tech={technology}, mode={retrieval_mode}"
+        )
 
         # 1. Retrieve top-k chunks (with relevance thresholding and technology filtering)
-        if technology is not None or version is not None:
-            results = self.retrieval_svc.retrieve(
-                clean_query,
-                top_k=top_k,
-                min_score=min_score,
-                technology=technology,
-                version=version,
-            )
-        else:
-            results = self.retrieval_svc.retrieve(
-                clean_query,
-                top_k=top_k,
-                min_score=min_score,
-            )
+        retrieve_kwargs = {
+            "top_k": top_k,
+            "min_score": min_score,
+        }
+        if technology is not None:
+            retrieve_kwargs["technology"] = technology
+        if version is not None:
+            retrieve_kwargs["version"] = version
+        if retrieval_mode != "semantic":
+            retrieve_kwargs["retrieval_mode"] = retrieval_mode
+            retrieve_kwargs["rrf_k"] = rrf_k
+
+        results = self.retrieval_svc.retrieve(clean_query, **retrieve_kwargs)
 
         detected_tech = None
         if technology and technology.strip().lower() not in ["auto", "all"]:
@@ -102,7 +106,7 @@ class RAGService:
         # 5. Call Groq LLM (Attempt 1)
         logger.info(f"Calling Groq LLM model '{self.llm.model}' for grounded completion.")
         raw_answer = self.llm.generate(messages)
-        logger.info(f"Raw answer from LLM:\n{raw_answer}")
+        logger.debug(f"Raw answer from LLM ({len(raw_answer)} chars)")
 
         # 6. Validate citations against retrieved sources allowlist
         validation = validate_citations(raw_answer, citations)
@@ -139,7 +143,7 @@ class RAGService:
             ]
             try:
                 retry_answer = self.llm.generate(retry_messages)
-                logger.info(f"Retry answer from LLM:\n{retry_answer}")
+                logger.debug(f"Retry answer from LLM ({len(retry_answer)} chars)")
                 validation = validate_citations(retry_answer, citations)
             except (GroqProviderError, GroqTimeoutError, GroqConfigurationError):
                 raise

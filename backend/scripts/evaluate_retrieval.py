@@ -7,6 +7,7 @@ and Out-of-Domain (OOD) abstention metrics across semantic, BM25, and hybrid bac
 import argparse
 import hashlib
 import json
+import platform
 import subprocess
 import sys
 import time
@@ -75,6 +76,7 @@ def _execute_retrieval(
     technology: Optional[str],
     retrieval_mode: str,
     rrf_k: int,
+    bm25_min_score: Optional[float] = None,
 ) -> Tuple[List[Any], Dict[str, float]]:
     """Invoke retrieval_service, supporting both real RetrievalService and test mocks."""
     if hasattr(retrieval_service, "retrieve_with_stats"):
@@ -85,6 +87,7 @@ def _execute_retrieval(
             technology=technology,
             retrieval_mode=retrieval_mode,
             rrf_k=rrf_k,
+            bm25_min_score=bm25_min_score,
         )
         if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], dict):
             return res
@@ -179,7 +182,16 @@ def run_evaluation(
         with open(manifest_path, "r", encoding="utf-8") as mf:
             index_manifest = json.load(mf)
 
-    gt_validation = validate_dataset_ground_truth(dataset, url_to_doc_ids=url_to_doc_ids)
+    has_splits = any("split" in item for item in raw_dataset)
+    if has_splits:
+        validate_dataset_ground_truth(
+            raw_dataset,
+            url_to_doc_ids=url_to_doc_ids,
+            check_splits=True,
+            raise_on_leakage=True,
+        )
+
+    gt_validation = validate_dataset_ground_truth(dataset, url_to_doc_ids=url_to_doc_ids, check_splits=has_splits)
 
     if not quiet:
         print("=" * 80)
@@ -222,10 +234,11 @@ def run_evaluation(
         retrieved_chunks, timings = _execute_retrieval(
             query=query,
             top_k=top_k,
-            min_score=effective_min_score,
+            min_score=effective_min_score if retrieval_backend != "bm25" else None,
             technology=tech_arg,
             retrieval_mode=retrieval_backend,
             rrf_k=rrf_k,
+            bm25_min_score=(min_score if (retrieval_backend == "bm25" and min_score is not None) else 0.0),
         )
 
         e2e_latencies.append(timings["total_ms"])
@@ -314,6 +327,7 @@ def run_evaluation(
     summary: Dict[str, Any] = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "git_commit_sha": _get_git_sha(),
+        "python_version": platform.python_version(),
         "dataset_path": str(dataset_file),
         "dataset_sha256": _compute_file_sha256(dataset_file),
         "split": split,

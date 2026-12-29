@@ -153,3 +153,34 @@ def test_benchmark_v2_dataset_integrity():
         else:
             assert item["expected_document_ids"] == []
             assert item["expected_urls"] == []
+
+    # Strictly enforce zero cross-split document or canonical URL leakage
+    gt = validate_dataset_ground_truth(ds, check_splits=True, raise_on_leakage=True)
+    assert gt["leaked_document_ids"] == {}
+    assert gt["leaked_urls"] == {}
+    assert gt["duplicate_query_ids"] == []
+
+
+def test_validate_dataset_ground_truth_fails_loudly_on_leakage():
+    leaked_ds = [
+        {
+            "id": "q1",
+            "query": "First query",
+            "category": "factual",
+            "split": "val",
+            "answerable": True,
+            "expected_document_ids": ["doc_shared"],
+            "expected_urls": ["https://react.dev/reference/react/useState"],
+        },
+        {
+            "id": "q2",
+            "query": "Second query",
+            "category": "factual",
+            "split": "test",
+            "answerable": True,
+            "expected_document_ids": ["doc_shared"],
+            "expected_urls": ["https://react.dev/reference/react/useState/"],
+        },
+    ]
+    with pytest.raises(ValueError, match="leakage"):
+        validate_dataset_ground_truth(leaked_ds, check_splits=True, raise_on_leakage=True)

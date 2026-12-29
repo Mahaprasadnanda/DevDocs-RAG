@@ -336,16 +336,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854",
-      "6634008cc0069f6528f5c6a79d0b3f98169d3156a378c4336e9c96c626251455"
+      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854"
     ],
     "expected_urls": [
-      "https://fastapi.tiangolo.com/tutorial/body/",
-      "https://fastapi.tiangolo.com/tutorial/path-params/"
+      "https://fastapi.tiangolo.com/tutorial/body/"
     ],
     "relevance_grades": {
-      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854": 2,
-      "6634008cc0069f6528f5c6a79d0b3f98169d3156a378c4336e9c96c626251455": 1
+      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854": 2
     },
     "annotation_rationale": "Request Body has 'Request body + path parameters' section.",
     "provenance": "machine_assisted_and_verified",
@@ -485,16 +482,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854",
-      "6634008cc0069f6528f5c6a79d0b3f98169d3156a378c4336e9c96c626251455"
+      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854"
     ],
     "expected_urls": [
-      "https://fastapi.tiangolo.com/tutorial/body/",
-      "https://fastapi.tiangolo.com/tutorial/path-params/"
+      "https://fastapi.tiangolo.com/tutorial/body/"
     ],
     "relevance_grades": {
-      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854": 2,
-      "6634008cc0069f6528f5c6a79d0b3f98169d3156a378c4336e9c96c626251455": 1
+      "a106cd5ebeea2961ab8d1ad42db31a448b5c9311e980b049564cb36b66044854": 2
     },
     "annotation_rationale": "Request Body covers combining path params and body.",
     "provenance": "machine_assisted_and_verified",
@@ -783,16 +777,13 @@
     "split": "val",
     "answerable": true,
     "expected_document_ids": [
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50",
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060"
+      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50"
     ],
     "expected_urls": [
-      "https://react.dev/learn/state-a-components-memory",
-      "https://react.dev/reference/react/useState"
+      "https://react.dev/learn/state-a-components-memory"
     ],
     "relevance_grades": {
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50": 2,
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060": 1
+      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50": 2
     },
     "annotation_rationale": "State: A Component's Memory explains state persistence across renders.",
     "provenance": "machine_assisted_and_verified",
@@ -846,16 +837,13 @@
     "split": "val",
     "answerable": true,
     "expected_document_ids": [
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50",
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060"
+      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50"
     ],
     "expected_urls": [
-      "https://react.dev/learn/state-a-components-memory",
-      "https://react.dev/reference/react/useState"
+      "https://react.dev/learn/state-a-components-memory"
     ],
     "relevance_grades": {
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50": 2,
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060": 1
+      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50": 2
     },
     "annotation_rationale": "Component memory / useState preserves state across renders.",
     "provenance": "machine_assisted_and_verified",
@@ -909,16 +897,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060",
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50"
+      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060"
     ],
     "expected_urls": [
-      "https://react.dev/reference/react/useState",
-      "https://react.dev/learn/state-a-components-memory"
+      "https://react.dev/reference/react/useState"
     ],
     "relevance_grades": {
-      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060": 2,
-      "009386030813e93696e8c73b7df6b658c8a465ad51504cdf708eca244336db50": 1
+      "d02f06bac391e6043649578340cf900927c5ddb85e5ba099b26b9441ee46b060": 2
     },
     "annotation_rationale": "useState reference documents [state, setState] return values.",
     "provenance": "machine_assisted_and_verified",
@@ -1418,16 +1403,13 @@
     "split": "val",
     "answerable": true,
     "expected_document_ids": [
-      "9501448170a6b72dcf8547c31ee149b6d76726e0c2ecefdb3dd3a7179696bacd",
-      "7359bb339ac704d2d307d932b45cf2de1eb41869cea02a5759bf331aa9257d3a"
+      "9501448170a6b72dcf8547c31ee149b6d76726e0c2ecefdb3dd3a7179696bacd"
     ],
     "expected_urls": [
-      "https://docs.djangoproject.com/en/6.1/topics/http/urls/",
-      "https://docs.djangoproject.com/en/6.1/intro/tutorial01/"
+      "https://docs.djangoproject.com/en/6.1/topics/http/urls/"
     ],
     "relevance_grades": {
-      "9501448170a6b72dcf8547c31ee149b6d76726e0c2ecefdb3dd3a7179696bacd": 2,
-      "7359bb339ac704d2d307d932b45cf2de1eb41869cea02a5759bf331aa9257d3a": 1
+      "9501448170a6b72dcf8547c31ee149b6d76726e0c2ecefdb3dd3a7179696bacd": 2
     },
     "annotation_rationale": "URLs doc and tutorial01 document `include()`.",
     "provenance": "machine_assisted_and_verified",
@@ -1641,16 +1623,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "b8918be0c33df71b72cd68592c460f45f62e6fe84305a02c067de0f54832265e",
-      "a96a16388792d8d39f15b6d73a9ed0a388aef7b46daf0624d36aea779dd18afd"
+      "b8918be0c33df71b72cd68592c460f45f62e6fe84305a02c067de0f54832265e"
     ],
     "expected_urls": [
-      "https://docs.djangoproject.com/en/6.1/topics/forms/",
-      "https://docs.djangoproject.com/en/6.1/topics/http/views/"
+      "https://docs.djangoproject.com/en/6.1/topics/forms/"
     ],
     "relevance_grades": {
-      "b8918be0c33df71b72cd68592c460f45f62e6fe84305a02c067de0f54832265e": 2,
-      "a96a16388792d8d39f15b6d73a9ed0a388aef7b46daf0624d36aea779dd18afd": 1
+      "b8918be0c33df71b72cd68592c460f45f62e6fe84305a02c067de0f54832265e": 2
     },
     "annotation_rationale": "Forms doc shows POST handling, `form.is_valid()`, and `form.cleaned_data`.",
     "provenance": "machine_assisted_and_verified",
@@ -2147,16 +2126,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "14145930178ec9ad4008df4f8d43dc44b0bd5154dc71d56efdcb0e704b260aad",
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796"
+      "14145930178ec9ad4008df4f8d43dc44b0bd5154dc71d56efdcb0e704b260aad"
     ],
     "expected_urls": [
-      "https://flask.palletsprojects.com/en/stable/blueprints/",
-      "https://flask.palletsprojects.com/en/stable/quickstart/"
+      "https://flask.palletsprojects.com/en/stable/blueprints/"
     ],
     "relevance_grades": {
-      "14145930178ec9ad4008df4f8d43dc44b0bd5154dc71d56efdcb0e704b260aad": 2,
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796": 1
+      "14145930178ec9ad4008df4f8d43dc44b0bd5154dc71d56efdcb0e704b260aad": 2
     },
     "annotation_rationale": "Blueprints doc 'Building URLs' explains `url_for('bp_name.view_name')`.",
     "provenance": "machine_assisted_and_verified",
@@ -2190,16 +2166,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d",
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796"
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d"
     ],
     "expected_urls": [
-      "https://flask.palletsprojects.com/en/stable/errorhandling/",
-      "https://flask.palletsprojects.com/en/stable/quickstart/"
+      "https://flask.palletsprojects.com/en/stable/errorhandling/"
     ],
     "relevance_grades": {
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2,
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796": 1
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2
     },
     "annotation_rationale": "Error handling doc and quickstart show `@app.errorhandler(404)`.",
     "provenance": "machine_assisted_and_verified",
@@ -2293,16 +2266,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d",
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796"
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d"
     ],
     "expected_urls": [
-      "https://flask.palletsprojects.com/en/stable/errorhandling/",
-      "https://flask.palletsprojects.com/en/stable/quickstart/"
+      "https://flask.palletsprojects.com/en/stable/errorhandling/"
     ],
     "relevance_grades": {
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2,
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796": 1
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2
     },
     "annotation_rationale": "Error handling and quickstart cover Flask logging.",
     "provenance": "machine_assisted_and_verified",
@@ -2359,16 +2329,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d",
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796"
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d"
     ],
     "expected_urls": [
-      "https://flask.palletsprojects.com/en/stable/errorhandling/",
-      "https://flask.palletsprojects.com/en/stable/quickstart/"
+      "https://flask.palletsprojects.com/en/stable/errorhandling/"
     ],
     "relevance_grades": {
-      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2,
-      "71bdc419074e222087834d4688aff465537c7e84627c50bcfe69fd50d61d3796": 1
+      "0ecefa18a78d8b4390885653550b0c560e11a8c636a49cca27a37bd0b7357d3d": 2
     },
     "annotation_rationale": "Error handling and quickstart cover `abort()`.",
     "provenance": "machine_assisted_and_verified",
@@ -2782,16 +2749,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "2e2efd6bc45da031668546c946b0638acc8952c5ae30d6c8c53313685752fc99",
-      "0dd8b5783e79a261f4e8985079380b26a7fee22091edfe7175311c2250ef7360"
+      "2e2efd6bc45da031668546c946b0638acc8952c5ae30d6c8c53313685752fc99"
     ],
     "expected_urls": [
-      "https://pydantic.dev/docs/validation/latest/errors/errors/",
-      "https://pydantic.dev/docs/validation/latest/concepts/models/"
+      "https://pydantic.dev/docs/validation/latest/errors/errors/"
     ],
     "relevance_grades": {
-      "2e2efd6bc45da031668546c946b0638acc8952c5ae30d6c8c53313685752fc99": 2,
-      "0dd8b5783e79a261f4e8985079380b26a7fee22091edfe7175311c2250ef7360": 1
+      "2e2efd6bc45da031668546c946b0638acc8952c5ae30d6c8c53313685752fc99": 2
     },
     "annotation_rationale": "Errors doc covers `ValidationError` and `e.errors()`.",
     "provenance": "machine_assisted_and_verified",
@@ -2977,16 +2941,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "fd5aa44017b47ad418fc6a10b9088842455570eb97aef7afffd3d0122f7b5749",
-      "4392292591f118b1aaed943e36ca9c84f7961b95e207e81086323442a56c8942"
+      "fd5aa44017b47ad418fc6a10b9088842455570eb97aef7afffd3d0122f7b5749"
     ],
     "expected_urls": [
-      "https://pydantic.dev/docs/validation/latest/concepts/validators/",
-      "https://pydantic.dev/docs/validation/latest/concepts/fields/"
+      "https://pydantic.dev/docs/validation/latest/concepts/validators/"
     ],
     "relevance_grades": {
-      "fd5aa44017b47ad418fc6a10b9088842455570eb97aef7afffd3d0122f7b5749": 2,
-      "4392292591f118b1aaed943e36ca9c84f7961b95e207e81086323442a56c8942": 1
+      "fd5aa44017b47ad418fc6a10b9088842455570eb97aef7afffd3d0122f7b5749": 2
     },
     "annotation_rationale": "Validators doc covers Annotated on list item types.",
     "provenance": "machine_assisted_and_verified",
@@ -3834,16 +3795,13 @@
     "split": "val",
     "answerable": true,
     "expected_document_ids": [
-      "fb5d3ce8a18b29ca905a289be3b1c1d7de24763fa754f516e04f048320c19537",
-      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4"
+      "fb5d3ce8a18b29ca905a289be3b1c1d7de24763fa754f516e04f048320c19537"
     ],
     "expected_urls": [
-      "https://nodejs.org/docs/latest/api/process.html",
-      "https://nodejs.org/docs/latest/api/errors.html"
+      "https://nodejs.org/docs/latest/api/process.html"
     ],
     "relevance_grades": {
-      "fb5d3ce8a18b29ca905a289be3b1c1d7de24763fa754f516e04f048320c19537": 2,
-      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4": 1
+      "fb5d3ce8a18b29ca905a289be3b1c1d7de24763fa754f516e04f048320c19537": 2
     },
     "annotation_rationale": "Process doc covers signal events and uncaughtException.",
     "provenance": "machine_assisted_and_verified",
@@ -4077,16 +4035,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4",
-      "6a66d495cd2e7f6e18408d7dadfd011513ce0529386d1f245063ca38eae125b4"
+      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4"
     ],
     "expected_urls": [
-      "https://nodejs.org/docs/latest/api/errors.html",
-      "https://nodejs.org/docs/latest/api/esm.html"
+      "https://nodejs.org/docs/latest/api/errors.html"
     ],
     "relevance_grades": {
-      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4": 2,
-      "6a66d495cd2e7f6e18408d7dadfd011513ce0529386d1f245063ca38eae125b4": 1
+      "ddd34cbce76f02eaeaa0d4b77f790882ca33e458373b737fd670e5c8ff7d3ea4": 2
     },
     "annotation_rationale": "Errors doc covers Node.js error codes and ESM doc covers module resolution.",
     "provenance": "machine_assisted_and_verified",
@@ -4326,16 +4281,13 @@
     "split": "dev",
     "answerable": true,
     "expected_document_ids": [
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f",
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf"
+      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f"
     ],
     "expected_urls": [
-      "https://go.dev/doc/tutorial/handle-errors",
-      "https://go.dev/doc/effective_go"
+      "https://go.dev/doc/tutorial/handle-errors"
     ],
     "relevance_grades": {
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f": 2,
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf": 1
+      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f": 2
     },
     "annotation_rationale": "Handle-errors tutorial and Effective Go explain `(val, err)` pattern.",
     "provenance": "machine_assisted_and_verified",
@@ -4369,16 +4321,13 @@
     "split": "dev",
     "answerable": true,
     "expected_document_ids": [
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f",
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf"
+      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f"
     ],
     "expected_urls": [
-      "https://go.dev/doc/tutorial/handle-errors",
-      "https://go.dev/doc/effective_go"
+      "https://go.dev/doc/tutorial/handle-errors"
     ],
     "relevance_grades": {
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f": 2,
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf": 1
+      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f": 2
     },
     "annotation_rationale": "Handle-errors tutorial and Effective Go errors section.",
     "provenance": "machine_assisted_and_verified",
@@ -4832,19 +4781,13 @@
     "split": "test",
     "answerable": true,
     "expected_document_ids": [
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf",
-      "4f88036a04d271be1852d28962f38b8c41a061ffe80176a44f99917c2f81d5c0",
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f"
+      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf"
     ],
     "expected_urls": [
-      "https://go.dev/doc/effective_go",
-      "https://go.dev/doc/articles/wiki/",
-      "https://go.dev/doc/tutorial/handle-errors"
+      "https://go.dev/doc/effective_go"
     ],
     "relevance_grades": {
-      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf": 2,
-      "4f88036a04d271be1852d28962f38b8c41a061ffe80176a44f99917c2f81d5c0": 1,
-      "56e40ed92da29ade5f586cb5ed0083caab38240a993095059177a152b70a4a5f": 1
+      "5d82dc9a454dc245a9c2c6f7318c3dc7ecc584aff60ddccd5711f93cba6105cf": 2
     },
     "annotation_rationale": "Combines Effective Go concurrency, net/http wiki, and error handling.",
     "provenance": "machine_assisted_and_verified",

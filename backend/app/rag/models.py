@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field, HttpUrl
 
 class AskRequest(BaseModel):
@@ -7,6 +7,11 @@ class AskRequest(BaseModel):
     min_score: Optional[float] = Field(None, ge=0.0, le=1.0, description="Minimum similarity score threshold.")
     technology: Optional[str] = Field(None, description="Optional technology filter: e.g. 'fastapi', 'react', 'spring-boot', 'all', or None for auto-detect.")
     version: Optional[str] = Field(None, description="Optional version filter.")
+    retrieval_mode: Literal["semantic", "bm25", "hybrid"] = Field(
+        "semantic",
+        description="Retrieval backend: 'semantic', 'bm25', or 'hybrid'.",
+    )
+    rrf_k: int = Field(60, gt=0, le=1000, description="Reciprocal Rank Fusion constant k (for 'hybrid' mode).")
 
 class SourceCitation(BaseModel):
     source_id: str = Field(..., description="Stable identifier used in citations, e.g. S1.")
