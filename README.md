@@ -91,7 +91,7 @@ flowchart TD
 - **Vector Index:** FAISS (`IndexFlatIP`, CPU-optimized exact inner-product with 2,455 indexed vectors) + Okapi BM25 lexical index
 - **Data Validation:** Pydantic v2 & Pydantic-Settings
 - **HTML Extraction:** BeautifulSoup 4 with source-tailored extraction strategies (`nodejs_api`, `spring_docs`, `django_sphinx`, `flask_pallets`, `fastapi_mkdocs`, `react_dev`, `go_pkg`)
-- **Testing:** Pytest (197 unit and regression tests, 100% passing)
+- **Testing:** Pytest (207 unit and regression tests locally; 204 unit/API tests + 3 live-index tests) & GitHub Actions CI (`backend-tests` + `frontend-checks`)
 
 ### Frontend
 - **Framework:** React 18 with TypeScript
@@ -318,19 +318,20 @@ For each answerable query $q$, let $R(q)$ be the set of all verified relevant `d
 | **Corrected Legacy Evaluation** | 2,455 | **80.00%** | **82.50%** | **100.00%** | **100.00%** | **0.9021** | **0.9271** | **50.00%** |
 
 #### B. New 260-Query Benchmark (`benchmark_dataset_v2.json`) — Held-Out `test` Split (N=133: 120 in-domain, 13 OOD)
+Source Snapshot: `7c5a593` (`git_working_tree_clean: True` at suite start) | Dataset SHA-256: `0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318`.
 See [`backend/data/eval/DATASET_README.md`](backend/data/eval/DATASET_README.md) and [`backend/data/eval/benchmark_report.md`](backend/data/eval/benchmark_report.md) for full details, including `val` split (N=64) threshold calibration.
 
-| Configuration | `min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `semantic_global` | 0.30 | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | 7.69% | 0.00% | 0.1429 | 11.01 |
-| `semantic_filtered` | 0.30 | 83.68% | 94.10% | 94.65% | 98.33% | 22.00% | 0.9486 | 0.9346 | 7.69% | 0.00% | 0.1429 | 11.31 |
-| `semantic_auto` | 0.30 | 83.68% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9486 | 0.9334 | 7.69% | 0.00% | 0.1429 | 11.37 |
-| `bm25_global` | 0.00 | 77.85% | 93.19% | 94.31% | 98.33% | 21.67% | 0.9125 | 0.8997 | 0.00% | 0.00% | 0.0000 | 0.61 |
-| `bm25_filtered` | 0.00 | 80.76% | 95.83% | 96.25% | 100.00% | 22.33% | 0.9389 | 0.9250 | 0.00% | 0.00% | 0.0000 | 0.62 |
-| `hybrid_global` (`rrf_k=60`) | 0.30 | 86.04% | 94.79% | 96.04% | 100.00% | 22.17% | 0.9674 | 0.9462 | 7.69% | 0.00% | 0.1429 | 11.96 |
-| `hybrid_filtered` (`rrf_k=60`) | 0.30 | 87.29% | 94.38% | 95.21% | 100.00% | 21.83% | 0.9771 | 0.9475 | 7.69% | 0.00% | 0.1429 | 12.18 |
-| `semantic_global` (`val`-calibrated) | 0.45 | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | **61.54%** | **0.00%** | **0.7619** | 11.16 |
-| `hybrid_global` (`val`-calibrated) | 0.45 | **86.04%** | **94.79%** | **96.32%** | **100.00%** | **22.33%** | **0.9674** | **0.9477** | **61.54%** | **0.00%** | **0.7619** | 12.70 |
+| Configuration | Semantic `min_score` | `bm25_min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semantic_global` | 0.30 | — | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | 7.69% | 0.00% | 0.1429 | 13.06 |
+| `semantic_filtered` | 0.30 | — | 83.68% | 94.10% | 94.65% | 98.33% | 22.00% | 0.9486 | 0.9346 | 7.69% | 0.00% | 0.1429 | 12.12 |
+| `semantic_auto` | 0.30 | — | 83.68% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9486 | 0.9334 | 7.69% | 0.00% | 0.1429 | 11.97 |
+| `bm25_global` | — | 0.00 | 77.85% | 93.19% | 94.31% | 98.33% | 21.67% | 0.9125 | 0.8997 | 0.00% | 0.00% | 0.0000 | 0.71 |
+| `bm25_filtered` | — | 0.00 | 80.76% | 95.83% | 96.25% | 100.00% | 22.33% | 0.9389 | 0.9250 | 0.00% | 0.00% | 0.0000 | 0.80 |
+| `hybrid_global` (`rrf_k=60`) | 0.30 | 0.00 | 86.04% | 94.79% | 96.04% | 100.00% | 22.17% | 0.9674 | 0.9462 | 7.69% | 0.00% | 0.1429 | 12.98 |
+| `hybrid_filtered` (`rrf_k=60`) | 0.30 | 0.00 | 87.29% | 94.38% | 95.21% | 100.00% | 21.83% | 0.9771 | 0.9475 | 7.69% | 0.00% | 0.1429 | 13.38 |
+| `semantic_global` (`val`-calibrated) | 0.45 | — | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | **61.54%** | **0.00%** | **0.7619** | 18.06 |
+| `hybrid_global` (`val`-calibrated) | 0.45 | 0.00 | **86.04%** | **94.79%** | **96.32%** | **100.00%** | **22.33%** | **0.9674** | **0.9477** | **61.54%** | **0.00%** | **0.7619** | 19.62 |
 
 ### Known Limitations
 - **OOD Similarity Overlap:** Related-but-unindexed queries (e.g., Flask-SQLAlchemy, FastAPI WebSockets) share domain vocabulary with indexed pages and score `0.30–0.44` under `all-MiniLM-L6-v2`. Calibrating `min_score` on `val` from `0.30` to `0.45` improves held-out OOD TPR from `7.69%` to `61.54%` with `0.00%` In-Domain False Rejection Rate.
@@ -404,11 +405,11 @@ npm run dev
 
 ## 7. Verification & Test Execution
 
-### Running Backend Unit & Regression Tests (197 Tests)
+### Running Backend Unit & Regression Tests (207 Tests)
 ```powershell
 .venv\Scripts\python.exe -m pytest backend/tests/ -v
 ```
-*All 197 tests pass across registry, ingestion, extraction, chunking, vector index, BM25/hybrid retrieval, evaluation metrics, citation validation, RAG generation, and debugging assistant.*
+*All 207 tests pass locally across registry, ingestion, extraction, chunking, vector index, BM25/hybrid retrieval, evaluation metrics, strict ground-truth/leakage validation, citation validation, RAG generation, and debugging assistant (204 unit/API tests run in GitHub Actions CI excluding the 3 local-index `live_coverage` tests).*
 
 ### Running Retrieval & OOD Benchmark Evaluation
 ```powershell
@@ -439,11 +440,12 @@ npm test        # 22 unit & regression tests via Node test runner
 
 | Verification Area | Status | Evidence |
 | :--- | :--- | :--- |
-| **Backend Test Suite** | Passed | 197 / 197 tests passing in pytest |
+| **Backend Test Suite** | Passed | 207 / 207 tests passing locally; 204 / 204 unit/API tests passing in GitHub Actions CI |
+| **GitHub Actions CI** | Passed | `.github/workflows/ci.yml` (`backend-tests` + `frontend-checks`) passing on PR #2 |
 | **Official Tech Registry** | Verified | 8 technologies configured with approved hosts, versions & strategies |
 | **Vector Store Index** | Built | 2,455 chunks across 46 documents indexed in unified FAISS store |
 | **Frontend TypeScript & Tests** | Passed | `tsc -b`, `vite build`, and 22/22 unit tests passing |
 | **Frontend Linter** | Passed | Oxlint verified with 0 errors, 0 warnings |
 | **Held-Out Test Benchmark (`v2`)** | Measured | `hybrid_global` (`min_score=0.45`): 96.32% Doc Recall@5, 0.9674 MRR, 61.54% OOD TPR, 0.00% FRR |
-| **Docker Compose** | Available | `devdocs-backend` and `devdocs-frontend` verified |
+| **Docker Compose** | Config Valid | `docker compose config --quiet` exit 0 (daemon not running during final Windows host check) |
 | **Security & Secrets** | Verified | No API keys committed; clean `.env.example` template; diagnostic secrets redacted |
