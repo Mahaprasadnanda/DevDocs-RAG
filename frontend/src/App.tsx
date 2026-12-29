@@ -69,6 +69,7 @@ export function App() {
   const [query, setQuery] = useState('')
   const [askTech, setAskTech] = useState('auto')
   const [askTopK, setAskTopK] = useState(8)
+  const [askRetrievalMode, setAskRetrievalMode] = useState<'semantic' | 'hybrid' | 'bm25'>('semantic')
   const [askLoading, setAskLoading] = useState(false)
   const [askError, setAskError] = useState<string | null>(null)
   const [askData, setAskData] = useState<AskResponse | null>(null)
@@ -128,7 +129,7 @@ export function App() {
     setAskData(null) // Prevents displaying stale response/citations while loading or on error
 
     try {
-      const payload: any = { query: query.trim(), top_k: askTopK }
+      const payload: any = { query: query.trim(), top_k: askTopK, retrieval_mode: askRetrievalMode }
       if (askTech !== 'auto') {
         payload.technology = askTech
       }
@@ -277,6 +278,25 @@ export function App() {
                       <option value={5}>5 chunks</option>
                       <option value={8}>8 chunks (default)</option>
                       <option value={12}>12 chunks</option>
+                    </select>
+                  </div>
+
+                  <div className="topk-control">
+                    <label htmlFor="ask-mode-select">Retrieval:</label>
+                    <select
+                      id="ask-mode-select"
+                      className="select-dropdown"
+                      value={askRetrievalMode}
+                      onChange={(e) => {
+                        setAskRetrievalMode(e.target.value as 'semantic' | 'hybrid' | 'bm25')
+                        setAskData(null)
+                        setAskError(null)
+                      }}
+                      disabled={askLoading}
+                    >
+                      <option value="semantic">Semantic (FAISS)</option>
+                      <option value="hybrid">Hybrid (RRF)</option>
+                      <option value="bm25">Lexical (BM25)</option>
                     </select>
                   </div>
                 </div>

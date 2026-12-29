@@ -46,7 +46,7 @@ flowchart TD
         D --> E["Text Chunker (700 chars, 100 overlap, Boundary-aware)"]
         E --> F["Chunk Records (Metadata & Technology Lineage)"]
         F --> G["Embedding Service (all-MiniLM-L6-v2, L2 Normalized)"]
-        G --> H[("Unified FAISS Vector Index (2,316 Chunks) + Manifest")]
+        G --> H[("Unified FAISS Vector Index (2,455 Chunks) + BM25 Index")]
     end
 
     subgraph OnlineRetrieval["Online Retrieval & Technology Routing"]
@@ -88,10 +88,10 @@ flowchart TD
 - **Framework:** FastAPI (Python 3.12+) with Uvicorn ASGI server
 - **LLM Provider:** Groq SDK (`groq`) using `openai/gpt-oss-120b` or `llama-3.3-70b-versatile`
 - **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions)
-- **Vector Index:** FAISS (`IndexFlatIP`, CPU-optimized exact inner-product with 2,316 indexed vectors)
+- **Vector Index:** FAISS (`IndexFlatIP`, CPU-optimized exact inner-product with 2,455 indexed vectors) + Okapi BM25 lexical index
 - **Data Validation:** Pydantic v2 & Pydantic-Settings
 - **HTML Extraction:** BeautifulSoup 4 with source-tailored extraction strategies (`nodejs_api`, `spring_docs`, `django_sphinx`, `flask_pallets`, `fastapi_mkdocs`, `react_dev`, `go_pkg`)
-- **Testing:** Pytest (169 unit and regression tests, 100% passing)
+- **Testing:** Pytest (197 unit and regression tests, 100% passing)
 
 ### Frontend
 - **Framework:** React 18 with TypeScript
@@ -139,18 +139,40 @@ GET /api/v1/registry/
 ]
 ```
 
-### 2. Semantic Retrieval (Top-K Search with Technology Filtering)
+### 2. Retrieval (`semantic`, `bm25`, `hybrid`)
 ```http
 POST /api/v1/retrieve/
 Content-Type: application/json
 ```
-**Request Body:**
+**Request Body (Semantic — Default):**
 ```json
 {
   "query": "How do I configure Spring Boot profiles?",
   "technology": "spring-boot",
+  "retrieval_mode": "semantic",
   "top_k": 3,
   "min_score": 0.30
+}
+```
+**Request Body (BM25 Lexical):**
+```json
+{
+  "query": "ERR_MODULE_NOT_FOUND package.json",
+  "technology": "nodejs",
+  "retrieval_mode": "bm25",
+  "bm25_min_score": 0.5,
+  "top_k": 5
+}
+```
+**Request Body (Hybrid RRF):**
+```json
+{
+  "query": "FastAPI Depends validation",
+  "technology": "fastapi",
+  "retrieval_mode": "hybrid",
+  "rrf_k": 60,
+  "min_score": 0.30,
+  "top_k": 5
 }
 ```
 **Response (200 OK):**
@@ -159,6 +181,7 @@ Content-Type: application/json
   "query": "How do I configure Spring Boot profiles?",
   "total_results": 3,
   "detected_technology": "spring-boot",
+  "retrieval_mode": "semantic",
   "results": [
     {
       "chunk_id": "e17704978949b4a663134ff87967481b1f7cb5f474a4262c035944fae02e75bf_0",
@@ -299,15 +322,15 @@ See [`backend/data/eval/DATASET_README.md`](backend/data/eval/DATASET_README.md)
 
 | Configuration | `min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `semantic_global` | 0.30 | 81.46% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9667 | 0.9318 | 7.69% | 0.00% | 0.1429 | 11.56 |
-| `semantic_filtered` | 0.30 | 83.12% | 93.68% | 94.24% | 100.00% | 23.67% | 0.9750 | 0.9391 | 7.69% | 0.00% | 0.1429 | 11.90 |
-| `semantic_auto` | 0.30 | 83.12% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9750 | 0.9379 | 7.69% | 0.00% | 0.1429 | 12.58 |
-| `bm25_global` | 0.00 | 75.62% | 90.69% | 91.81% | 98.33% | 22.83% | 0.9264 | 0.8961 | 0.00% | 0.00% | 0.0000 | 0.69 |
-| `bm25_filtered` | 0.00 | 78.54% | 93.33% | 94.58% | 100.00% | 23.83% | 0.9528 | 0.9233 | 0.00% | 0.00% | 0.0000 | 0.56 |
-| `hybrid_global` (`rrf_k=60`) | 0.30 | 82.57% | 93.54% | 94.79% | 100.00% | 23.83% | 0.9736 | 0.9437 | 7.69% | 0.00% | 0.1429 | 14.23 |
-| `hybrid_filtered` (`rrf_k=60`) | 0.30 | 83.82% | 93.13% | 93.96% | 100.00% | 23.50% | 0.9833 | 0.9451 | 7.69% | 0.00% | 0.1429 | 17.08 |
-| `semantic_global` (`val`-calibrated) | 0.45 | 81.46% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9667 | 0.9318 | **61.54%** | **0.00%** | **0.7619** | 15.33 |
-| `hybrid_global` (`val`-calibrated) | 0.45 | 82.57% | 93.54% | **95.07%** | 100.00% | **24.00%** | 0.9736 | **0.9453** | **61.54%** | **0.00%** | **0.7619** | 17.29 |
+| `semantic_global` | 0.30 | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | 7.69% | 0.00% | 0.1429 | 11.01 |
+| `semantic_filtered` | 0.30 | 83.68% | 94.10% | 94.65% | 98.33% | 22.00% | 0.9486 | 0.9346 | 7.69% | 0.00% | 0.1429 | 11.31 |
+| `semantic_auto` | 0.30 | 83.68% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9486 | 0.9334 | 7.69% | 0.00% | 0.1429 | 11.37 |
+| `bm25_global` | 0.00 | 77.85% | 93.19% | 94.31% | 98.33% | 21.67% | 0.9125 | 0.8997 | 0.00% | 0.00% | 0.0000 | 0.61 |
+| `bm25_filtered` | 0.00 | 80.76% | 95.83% | 96.25% | 100.00% | 22.33% | 0.9389 | 0.9250 | 0.00% | 0.00% | 0.0000 | 0.62 |
+| `hybrid_global` (`rrf_k=60`) | 0.30 | 86.04% | 94.79% | 96.04% | 100.00% | 22.17% | 0.9674 | 0.9462 | 7.69% | 0.00% | 0.1429 | 11.96 |
+| `hybrid_filtered` (`rrf_k=60`) | 0.30 | 87.29% | 94.38% | 95.21% | 100.00% | 21.83% | 0.9771 | 0.9475 | 7.69% | 0.00% | 0.1429 | 12.18 |
+| `semantic_global` (`val`-calibrated) | 0.45 | 82.01% | 93.68% | 94.24% | 98.33% | 21.83% | 0.9403 | 0.9273 | **61.54%** | **0.00%** | **0.7619** | 11.16 |
+| `hybrid_global` (`val`-calibrated) | 0.45 | **86.04%** | **94.79%** | **96.32%** | **100.00%** | **22.33%** | **0.9674** | **0.9477** | **61.54%** | **0.00%** | **0.7619** | 12.70 |
 
 ### Known Limitations
 - **OOD Similarity Overlap:** Related-but-unindexed queries (e.g., Flask-SQLAlchemy, FastAPI WebSockets) share domain vocabulary with indexed pages and score `0.30–0.44` under `all-MiniLM-L6-v2`. Calibrating `min_score` on `val` from `0.30` to `0.45` improves held-out OOD TPR from `7.69%` to `61.54%` with `0.00%` In-Domain False Rejection Rate.
@@ -381,11 +404,11 @@ npm run dev
 
 ## 7. Verification & Test Execution
 
-### Running Backend Unit & Regression Tests (188 Tests)
+### Running Backend Unit & Regression Tests (197 Tests)
 ```powershell
 .venv\Scripts\python.exe -m pytest backend/tests/ -v
 ```
-*All 188 tests pass across registry, ingestion, extraction, chunking, vector index, BM25/hybrid retrieval, evaluation metrics, citation validation, RAG generation, and debugging assistant.*
+*All 197 tests pass across registry, ingestion, extraction, chunking, vector index, BM25/hybrid retrieval, evaluation metrics, citation validation, RAG generation, and debugging assistant.*
 
 ### Running Retrieval & OOD Benchmark Evaluation
 ```powershell
@@ -416,11 +439,11 @@ npm test        # 22 unit & regression tests via Node test runner
 
 | Verification Area | Status | Evidence |
 | :--- | :--- | :--- |
-| **Backend Test Suite** | Passed | 188 / 188 tests passing in pytest |
+| **Backend Test Suite** | Passed | 197 / 197 tests passing in pytest |
 | **Official Tech Registry** | Verified | 8 technologies configured with approved hosts, versions & strategies |
 | **Vector Store Index** | Built | 2,455 chunks across 46 documents indexed in unified FAISS store |
 | **Frontend TypeScript & Tests** | Passed | `tsc -b`, `vite build`, and 22/22 unit tests passing |
 | **Frontend Linter** | Passed | Oxlint verified with 0 errors, 0 warnings |
-| **Held-Out Test Benchmark (`v2`)** | Measured | `hybrid_global` (`min_score=0.45`): 95.07% Doc Recall@5, 0.9736 MRR, 61.54% OOD TPR, 0.00% FRR |
+| **Held-Out Test Benchmark (`v2`)** | Measured | `hybrid_global` (`min_score=0.45`): 96.32% Doc Recall@5, 0.9674 MRR, 61.54% OOD TPR, 0.00% FRR |
 | **Docker Compose** | Available | `devdocs-backend` and `devdocs-frontend` verified |
 | **Security & Secrets** | Verified | No API keys committed; clean `.env.example` template; diagnostic secrets redacted |

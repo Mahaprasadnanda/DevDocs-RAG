@@ -182,3 +182,50 @@ def test_ask_endpoint_invalid_citations_fallback(mock_rag):
     assert data["total_sources"] == 0
     assert data["sources"] == []
     assert "not contain enough relevant information" in data["answer"]
+
+
+@patch("app.api.routes.ask.rag_service")
+def test_ask_endpoint_retrieval_modes_and_rrf_k(mock_rag):
+    mock_rag.answer.return_value = AskResponse(
+        query="FastAPI Depends",
+        answer="Use `Depends()` for dependency injection [S1].",
+        sources=[],
+        total_sources=0,
+        model="openai/gpt-oss-120b",
+    )
+
+    # 1. Explicit semantic (backward compatible)
+    r_sem = client.post("/api/v1/ask/", json={"query": "FastAPI Depends", "retrieval_mode": "semantic"})
+    assert r_sem.status_code == 200
+    mock_rag.answer.assert_called_with(query="FastAPI Depends", top_k=8)
+
+    # 2. BM25 with bm25_min_score
+    r_bm25 = client.post(
+        "/api/v1/ask/",
+        json={"query": "FastAPI Depends", "retrieval_mode": "bm25", "bm25_min_score": 1.5, "top_k": 5},
+    )
+    assert r_bm25.status_code == 200
+    mock_rag.answer.assert_called_with(
+        query="FastAPI Depends", top_k=5, retrieval_mode="bm25", rrf_k=60, bm25_min_score=1.5
+    )
+
+    # 3. Hybrid with custom rrf_k
+    r_hyb = client.post(
+        "/api/v1/ask/",
+        json={"query": "FastAPI Depends", "retrieval_mode": "hybrid", "rrf_k": 40, "min_score": 0.35},
+    )
+    assert r_hyb.status_code == 200
+    mock_rag.answer.assert_called_with(
+        query="FastAPI Depends", top_k=8, min_score=0.35, retrieval_mode="hybrid", rrf_k=40
+    )
+
+
+def test_ask_endpoint_invalid_retrieval_mode_and_params():
+    r1 = client.post("/api/v1/ask/", json={"query": "test", "retrieval_mode": "unknown_mode"})
+    assert r1.status_code == 422
+
+    r2 = client.post("/api/v1/ask/", json={"query": "test", "retrieval_mode": "hybrid", "rrf_k": 0})
+    assert r2.status_code == 422
+
+    r3 = client.post("/api/v1/ask/", json={"query": "test", "retrieval_mode": "bm25", "bm25_min_score": -1.0})
+    assert r3.status_code == 422

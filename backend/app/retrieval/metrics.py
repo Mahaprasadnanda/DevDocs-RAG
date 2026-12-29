@@ -95,13 +95,12 @@ def resolve_relevant_doc_ids(
             relevant_ids.add(str(doc_id).strip())
 
     raw_urls = list(expected_urls or [])
-    if raw_urls:
-        url_map = url_to_doc_ids or {}
+    if raw_urls and url_to_doc_ids is not None:
         for u in raw_urls:
             norm_u = normalize_url(u)
             if not norm_u:
                 continue
-            matched = url_map.get(norm_u)
+            matched = url_to_doc_ids.get(norm_u)
             if matched:
                 relevant_ids.update(matched)
             else:
@@ -258,31 +257,69 @@ def compute_ood_metrics(
 def validate_dataset_ground_truth(
     dataset: Sequence[Dict[str, Any]],
     url_to_doc_ids: Optional[Dict[str, Set[str]]] = None,
+    check_splits: bool = False,
+    raise_on_leakage: bool = False,
+    strict: bool = False,
 ) -> Dict[str, Any]:
     """
-    Validate ground-truth annotations across a dataset.
-    Returns summary of valid vs invalid queries and any warnings.
+    Validate ground-truth annotations and split isolation across a dataset.
+    Checks duplicate query IDs, empty queries, duplicate doc IDs, missing URLs,
+    OOD label consistency, split names, and cross-split document/URL leakage.
+    When strict=True or raise_on_leakage=True, raises ValueError on any validation failure.
     """
     issues: List[Dict[str, Any]] = []
     valid_answerable = 0
     invalid_answerable = 0
     valid_ood = 0
 
+    seen_query_ids: Set[str] = set()
+    duplicate_query_ids: List[str] = []
+    doc_splits: Dict[str, Set[str]] = {}
+    url_splits: Dict[str, Set[str]] = {}
+    valid_split_names = {"dev", "val", "test"}
+
     for item in dataset:
-        qid = item.get("id", "<unknown>")
-        is_answerable = item.get("answerable", True)
+        qid = str(item.get("id", "<unknown>"))
+        if qid in seen_query_ids:
+            duplicate_query_ids.append(qid)
+        seen_query_ids.add(qid)
+
+        query_text = str(item.get("query", "") or "")
+        is_answerable = bool(item.get("answerable", True))
+        category = item.get("category", "")
+        split_name = item.get("split")
+
         rel_ids, _, warnings = resolve_relevant_doc_ids(
             expected_doc_ids=item.get("expected_document_ids"),
             expected_urls=item.get("expected_urls"),
             url_to_doc_ids=url_to_doc_ids,
             relevance_grades=item.get("relevance_grades"),
         )
+
+        if not query_text.strip():
+            warnings.append("Query text is empty or whitespace.")
+
+        if check_splits and split_name not in valid_split_names:
+            warnings.append(f"Invalid split name: {split_name!r}. Expected one of {sorted(valid_split_names)}.")
+
+        if category == "out_of_domain" and is_answerable:
+            warnings.append("Category is 'out_of_domain' but answerable is True.")
+        if category != "out_of_domain" and not is_answerable:
+            warnings.append(f"answerable is False but category is {category!r}.")
+
         if is_answerable:
             if not rel_ids:
                 invalid_answerable += 1
                 warnings.append("Answerable query has empty resolved relevant document set R(q).")
             else:
                 valid_answerable += 1
+                if split_name:
+                    for did in rel_ids:
+                        doc_splits.setdefault(did, set()).add(str(split_name))
+                    for u in item.get("expected_urls") or []:
+                        norm_u = normalize_url(u)
+                        if norm_u:
+                            url_splits.setdefault(norm_u, set()).add(str(split_name))
         else:
             valid_ood += 1
             if rel_ids:
@@ -291,11 +328,26 @@ def validate_dataset_ground_truth(
         if warnings:
             issues.append({"id": qid, "warnings": warnings})
 
+    leaked_docs = {d: sorted(s) for d, s in doc_splits.items() if len(s) > 1}
+    leaked_urls = {u: sorted(s) for u, s in url_splits.items() if len(s) > 1}
+
+    if (strict or raise_on_leakage) and (
+        leaked_docs or leaked_urls or duplicate_query_ids or invalid_answerable > 0 or issues
+    ):
+        raise ValueError(
+            f"Dataset integrity/leakage failure: leaked_docs={len(leaked_docs)}, "
+            f"leaked_urls={len(leaked_urls)}, duplicate_query_ids={len(duplicate_query_ids)}, "
+            f"invalid_answerable={invalid_answerable}, issues={len(issues)}"
+        )
+
     return {
         "total_queries": len(dataset),
         "valid_answerable": valid_answerable,
         "invalid_answerable": invalid_answerable,
         "valid_ood": valid_ood,
+        "duplicate_query_ids": duplicate_query_ids,
+        "leaked_document_ids": leaked_docs,
+        "leaked_urls": leaked_urls,
         "issue_count": len(issues),
         "issues": issues,
     }

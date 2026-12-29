@@ -153,3 +153,77 @@ def test_benchmark_v2_dataset_integrity():
         else:
             assert item["expected_document_ids"] == []
             assert item["expected_urls"] == []
+
+    # Strictly enforce zero cross-split document or canonical URL leakage
+    gt = validate_dataset_ground_truth(ds, check_splits=True, raise_on_leakage=True)
+    assert gt["leaked_document_ids"] == {}
+    assert gt["leaked_urls"] == {}
+    assert gt["duplicate_query_ids"] == []
+
+
+def test_validate_dataset_ground_truth_fails_loudly_on_leakage():
+    leaked_ds = [
+        {
+            "id": "q1",
+            "query": "First query",
+            "category": "factual",
+            "split": "val",
+            "answerable": True,
+            "expected_document_ids": ["doc_shared"],
+            "expected_urls": ["https://react.dev/reference/react/useState"],
+        },
+        {
+            "id": "q2",
+            "query": "Second query",
+            "category": "factual",
+            "split": "test",
+            "answerable": True,
+            "expected_document_ids": ["doc_shared"],
+            "expected_urls": ["https://react.dev/reference/react/useState/"],
+        },
+    ]
+    with pytest.raises(ValueError, match="leakage"):
+        validate_dataset_ground_truth(leaked_ds, check_splits=True, raise_on_leakage=True)
+
+
+@pytest.mark.parametrize(
+    "bad_dataset",
+    [
+        # Invalid split name
+        [{"id": "q1", "query": "Valid?", "category": "factual", "split": "train", "answerable": True, "expected_document_ids": ["d1"]}],
+        # Empty query
+        [{"id": "q1", "query": "   ", "category": "factual", "split": "test", "answerable": True, "expected_document_ids": ["d1"]}],
+        # Duplicate query ID
+        [
+            {"id": "dup", "query": "Q1?", "category": "factual", "split": "dev", "answerable": True, "expected_document_ids": ["d1"]},
+            {"id": "dup", "query": "Q2?", "category": "factual", "split": "test", "answerable": True, "expected_document_ids": ["d2"]},
+        ],
+        # Invalid OOD label: out_of_domain marked answerable=True
+        [{"id": "q1", "query": "OOD?", "category": "out_of_domain", "split": "test", "answerable": True, "expected_document_ids": ["d1"]}],
+        # Invalid OOD label: non-OOD marked answerable=False
+        [{"id": "q1", "query": "In?", "category": "factual", "split": "test", "answerable": False, "expected_document_ids": []}],
+        # Invalid answerable record: empty R(q)
+        [{"id": "q1", "query": "Empty GT?", "category": "factual", "split": "test", "answerable": True, "expected_document_ids": [], "expected_urls": []}],
+        # Unanswerable query with non-empty expected docs
+        [{"id": "q1", "query": "OOD?", "category": "out_of_domain", "split": "test", "answerable": False, "expected_document_ids": ["d1"]}],
+    ],
+)
+def test_validate_dataset_ground_truth_strict_failures(bad_dataset):
+    with pytest.raises(ValueError, match="Dataset integrity/leakage failure"):
+        validate_dataset_ground_truth(bad_dataset, check_splits=True, strict=True)
+
+
+def test_validate_dataset_ground_truth_strict_unresolved_url():
+    ds = [
+        {
+            "id": "q1",
+            "query": "Missing URL?",
+            "category": "factual",
+            "split": "test",
+            "answerable": True,
+            "expected_document_ids": [],
+            "expected_urls": ["https://example.dev/does-not-exist"],
+        }
+    ]
+    with pytest.raises(ValueError, match="Dataset integrity/leakage failure"):
+        validate_dataset_ground_truth(ds, url_to_doc_ids={}, check_splits=True, strict=True)

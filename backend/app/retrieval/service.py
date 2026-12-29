@@ -99,6 +99,7 @@ class RetrievalService:
         version: Optional[str] = None,
         retrieval_mode: str = "semantic",
         rrf_k: int = 60,
+        bm25_min_score: Optional[float] = None,
     ) -> List[RetrievalResult]:
         results, _ = self.retrieve_with_stats(
             query=query,
@@ -108,6 +109,7 @@ class RetrievalService:
             version=version,
             retrieval_mode=retrieval_mode,
             rrf_k=rrf_k,
+            bm25_min_score=bm25_min_score,
         )
         return results
 
@@ -120,6 +122,7 @@ class RetrievalService:
         version: Optional[str] = None,
         retrieval_mode: str = "semantic",
         rrf_k: int = 60,
+        bm25_min_score: Optional[float] = None,
     ) -> Tuple[List[RetrievalResult], Dict[str, float]]:
         if not query or not query.strip():
             raise ValueError("Query cannot be empty.")
@@ -132,6 +135,15 @@ class RetrievalService:
                 f"Invalid retrieval_mode '{retrieval_mode}'. Must be one of {VALID_RETRIEVAL_MODES}."
             )
 
+        if rrf_k <= 0:
+            raise ValueError("rrf_k must be a positive integer.")
+
+        if min_score is not None and (min_score < 0.0 or min_score > 1.0):
+            raise ValueError("min_score (semantic similarity threshold) must be between 0.0 and 1.0.")
+
+        if bm25_min_score is not None and bm25_min_score < 0.0:
+            raise ValueError("bm25_min_score must be non-negative.")
+
         t_total_start = time.perf_counter()
         self._ensure_loaded()
 
@@ -139,13 +151,14 @@ class RetrievalService:
             return [], {"embed_ms": 0.0, "search_ms": 0.0, "total_ms": 0.0}
 
         threshold = min_score if min_score is not None else settings.RETRIEVAL_MIN_SCORE
+        bm25_threshold = bm25_min_score if bm25_min_score is not None else 0.0
         target_techs = self._resolve_target_techs(query, technology)
         query_text = query.strip()
 
         embed_ms = 0.0
         search_ms = 0.0
 
-        # Pure BM25 lexical retrieval
+        # Pure BM25 lexical retrieval (never applies semantic cosine threshold)
         if retrieval_mode == "bm25":
             self._ensure_bm25()
             allowed = self._get_allowed_indices(target_techs, version)
@@ -154,7 +167,7 @@ class RetrievalService:
             search_ms = (time.perf_counter() - t_s) * 1000.0
             results = []
             for idx, score in bm25_hits:
-                if min_score is not None and score < min_score:
+                if score < bm25_threshold:
                     continue
                 results.append(self._build_result(idx, float(score)))
             total_ms = (time.perf_counter() - t_total_start) * 1000.0
@@ -234,7 +247,11 @@ class RetrievalService:
         self._ensure_bm25()
         allowed = self._get_allowed_indices(target_techs, version)
         t_b = time.perf_counter()
-        bm25_candidates = self.bm25.search(query_text, top_k=k_search, allowed_indices=allowed)
+        bm25_candidates = [
+            (idx, score)
+            for idx, score in self.bm25.search(query_text, top_k=k_search, allowed_indices=allowed)
+            if score >= bm25_threshold
+        ]
         search_ms += (time.perf_counter() - t_b) * 1000.0
 
         rrf_scores: Dict[int, float] = {}
