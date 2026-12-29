@@ -94,7 +94,7 @@ def main():
         "# DevDocs RAG — Retrieval & OOD Benchmark Report",
         "",
         f"- **Source Commit SHA:** `{base.get('git_commit_sha')}`",
-        f"- **Working Tree Clean at Run:** `{base.get('git_working_tree_clean')}`",
+        f"- **Working Tree Clean at Suite Start:** `{legacy_res['summary'].get('git_working_tree_clean')}`",
         f"- **Python Version:** `{base.get('python_version')}`",
         f"- **Dataset:** `benchmark_dataset_v2.json` (SHA-256: `{base.get('dataset_sha256')}`)",
         f"- **Embedding Model:** `{base['index_statistics']['model_name']}` ({base['index_statistics']['vector_dimension']}d)",

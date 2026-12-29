@@ -1,7 +1,8 @@
 {
   "legacy_corrected": {
-    "timestamp": "2026-12-29T10:09:21Z",
-    "git_commit_sha": "2050570",
+    "timestamp": "2026-12-29T10:17:01Z",
+    "git_commit_sha": "7c5a593",
+    "git_working_tree_clean": true,
     "python_version": "3.13.3",
     "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\retrieval_eval_dataset.json",
     "dataset_sha256": "4597f10eafc7d7ec3e12e3c50a7f4037b5276ecf1d592497b2b5871c05b46685",
@@ -14,6 +15,8 @@
       "filter_mode": "global",
       "rrf_k": null,
       "top_k": 8,
+      "semantic_min_score": 0.3,
+      "bm25_min_score": null,
       "min_score": 0.3,
       "metric_level": "document-level (deduplicated chunks)",
       "precision_denominator": "fixed K"
@@ -325,17 +328,17 @@
     },
     "latency_ms": {
       "end_to_end": {
-        "mean": 265.36,
-        "median_p50": 9.61,
-        "p95": 12.47
+        "mean": 315.84,
+        "median_p50": 15.48,
+        "p95": 18.14
       },
       "embedding_only": {
-        "median_p50": 9.33,
-        "p95": 12.0
+        "median_p50": 15.07,
+        "p95": 17.78
       },
       "search_only": {
-        "median_p50": 0.2,
-        "p95": 0.28
+        "median_p50": 0.27,
+        "p95": 0.55
       }
     },
     "index_statistics": {
@@ -427,8 +430,9 @@
   ],
   "held_out_test_benchmarks": {
     "semantic_global": {
-      "timestamp": "2026-12-29T10:09:28Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:10Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -441,6 +445,8 @@
         "filter_mode": "global",
         "rrf_k": null,
         "top_k": 8,
+        "semantic_min_score": 0.3,
+        "bm25_min_score": null,
         "min_score": 0.3,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -792,17 +798,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 10.69,
-          "median_p50": 11.01,
-          "p95": 12.75
+          "mean": 13.22,
+          "median_p50": 13.06,
+          "p95": 16.04
         },
         "embedding_only": {
-          "median_p50": 10.74,
-          "p95": 12.46
+          "median_p50": 12.72,
+          "p95": 15.56
         },
         "search_only": {
-          "median_p50": 0.23,
-          "p95": 0.31
+          "median_p50": 0.25,
+          "p95": 0.35
         }
       },
       "index_statistics": {
@@ -828,8 +834,9 @@
       }
     },
     "semantic_filtered": {
-      "timestamp": "2026-12-29T10:09:29Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:12Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -842,6 +849,8 @@
         "filter_mode": "filtered",
         "rrf_k": null,
         "top_k": 8,
+        "semantic_min_score": 0.3,
+        "bm25_min_score": null,
         "min_score": 0.3,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -1193,16 +1202,16 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 11.31,
-          "median_p50": 11.31,
-          "p95": 13.2
+          "mean": 11.83,
+          "median_p50": 12.12,
+          "p95": 14.18
         },
         "embedding_only": {
-          "median_p50": 10.96,
-          "p95": 12.81
+          "median_p50": 11.71,
+          "p95": 13.77
         },
         "search_only": {
-          "median_p50": 0.24,
+          "median_p50": 0.25,
           "p95": 0.31
         }
       },
@@ -1229,8 +1238,9 @@
       }
     },
     "semantic_auto": {
-      "timestamp": "2026-12-29T10:09:31Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:13Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -1243,6 +1253,8 @@
         "filter_mode": "auto",
         "rrf_k": null,
         "top_k": 8,
+        "semantic_min_score": 0.3,
+        "bm25_min_score": null,
         "min_score": 0.3,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -1594,17 +1606,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 11.15,
-          "median_p50": 11.37,
-          "p95": 13.56
+          "mean": 11.67,
+          "median_p50": 11.97,
+          "p95": 13.6
         },
         "embedding_only": {
-          "median_p50": 10.81,
-          "p95": 12.77
+          "median_p50": 11.31,
+          "p95": 12.89
         },
         "search_only": {
-          "median_p50": 0.22,
-          "p95": 0.3
+          "median_p50": 0.24,
+          "p95": 0.31
         }
       },
       "index_statistics": {
@@ -1630,8 +1642,9 @@
       }
     },
     "bm25_global": {
-      "timestamp": "2026-12-29T10:09:31Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:14Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -1644,7 +1657,9 @@
         "filter_mode": "global",
         "rrf_k": null,
         "top_k": 8,
-        "min_score": 0.0,
+        "semantic_min_score": null,
+        "bm25_min_score": 0.0,
+        "min_score": null,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
       },
@@ -1995,17 +2010,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 2.73,
-          "median_p50": 0.61,
-          "p95": 1.47
+          "mean": 2.68,
+          "median_p50": 0.71,
+          "p95": 1.76
         },
         "embedding_only": {
           "median_p50": 0.0,
           "p95": 0.0
         },
         "search_only": {
-          "median_p50": 0.58,
-          "p95": 1.42
+          "median_p50": 0.68,
+          "p95": 1.6
         }
       },
       "index_statistics": {
@@ -2031,8 +2046,9 @@
       }
     },
     "bm25_filtered": {
-      "timestamp": "2026-12-29T10:09:31Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:14Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -2045,7 +2061,9 @@
         "filter_mode": "filtered",
         "rrf_k": null,
         "top_k": 8,
-        "min_score": 0.0,
+        "semantic_min_score": null,
+        "bm25_min_score": 0.0,
+        "min_score": null,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
       },
@@ -2396,17 +2414,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 0.76,
-          "median_p50": 0.62,
-          "p95": 1.42
+          "mean": 0.9,
+          "median_p50": 0.8,
+          "p95": 1.68
         },
         "embedding_only": {
           "median_p50": 0.0,
           "p95": 0.0
         },
         "search_only": {
-          "median_p50": 0.25,
-          "p95": 1.03
+          "median_p50": 0.31,
+          "p95": 1.21
         }
       },
       "index_statistics": {
@@ -2432,8 +2450,9 @@
       }
     },
     "hybrid_global": {
-      "timestamp": "2026-12-29T10:09:33Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:16Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -2446,6 +2465,8 @@
         "filter_mode": "global",
         "rrf_k": 60,
         "top_k": 8,
+        "semantic_min_score": 0.3,
+        "bm25_min_score": 0.0,
         "min_score": 0.3,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -2797,17 +2818,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 11.81,
-          "median_p50": 11.96,
-          "p95": 14.92
+          "mean": 12.73,
+          "median_p50": 12.98,
+          "p95": 15.57
         },
         "embedding_only": {
-          "median_p50": 10.65,
-          "p95": 12.78
+          "median_p50": 11.36,
+          "p95": 13.17
         },
         "search_only": {
-          "median_p50": 1.23,
-          "p95": 2.48
+          "median_p50": 1.36,
+          "p95": 2.59
         }
       },
       "index_statistics": {
@@ -2833,8 +2854,9 @@
       }
     },
     "hybrid_filtered": {
-      "timestamp": "2026-12-29T10:09:35Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:18Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -2847,6 +2869,8 @@
         "filter_mode": "filtered",
         "rrf_k": 60,
         "top_k": 8,
+        "semantic_min_score": 0.3,
+        "bm25_min_score": 0.0,
         "min_score": 0.3,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -3198,17 +3222,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 12.14,
-          "median_p50": 12.18,
-          "p95": 14.69
+          "mean": 13.62,
+          "median_p50": 13.38,
+          "p95": 19.18
         },
         "embedding_only": {
-          "median_p50": 10.99,
-          "p95": 13.27
+          "median_p50": 11.78,
+          "p95": 16.44
         },
         "search_only": {
-          "median_p50": 0.57,
-          "p95": 1.62
+          "median_p50": 0.61,
+          "p95": 1.91
         }
       },
       "index_statistics": {
@@ -3234,8 +3258,9 @@
       }
     },
     "semantic_global_t045": {
-      "timestamp": "2026-12-29T10:09:36Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:20Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -3248,6 +3273,8 @@
         "filter_mode": "global",
         "rrf_k": null,
         "top_k": 8,
+        "semantic_min_score": 0.45,
+        "bm25_min_score": null,
         "min_score": 0.45,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -3599,17 +3626,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 11.06,
-          "median_p50": 11.16,
-          "p95": 13.3
+          "mean": 18.56,
+          "median_p50": 18.06,
+          "p95": 23.73
         },
         "embedding_only": {
-          "median_p50": 10.87,
-          "p95": 12.97
+          "median_p50": 17.61,
+          "p95": 23.23
         },
         "search_only": {
-          "median_p50": 0.22,
-          "p95": 0.28
+          "median_p50": 0.29,
+          "p95": 0.38
         }
       },
       "index_statistics": {
@@ -3635,8 +3662,9 @@
       }
     },
     "hybrid_global_t045": {
-      "timestamp": "2026-12-29T10:09:38Z",
-      "git_commit_sha": "2050570",
+      "timestamp": "2026-12-29T10:17:23Z",
+      "git_commit_sha": "7c5a593",
+      "git_working_tree_clean": false,
       "python_version": "3.13.3",
       "dataset_path": "C:\\Users\\mail2\\OneDrive\\Desktop\\DevdocsRAG\\backend\\data\\eval\\benchmark_dataset_v2.json",
       "dataset_sha256": "0537fc9efbbb58f85e02bd9f9324f0e76bb0057c126642166c344656cf5f0318",
@@ -3649,6 +3677,8 @@
         "filter_mode": "global",
         "rrf_k": 60,
         "top_k": 8,
+        "semantic_min_score": 0.45,
+        "bm25_min_score": 0.0,
         "min_score": 0.45,
         "metric_level": "document-level (deduplicated chunks)",
         "precision_denominator": "fixed K"
@@ -4000,17 +4030,17 @@
       },
       "latency_ms": {
         "end_to_end": {
-          "mean": 12.57,
-          "median_p50": 12.7,
-          "p95": 15.54
+          "mean": 18.98,
+          "median_p50": 19.62,
+          "p95": 22.62
         },
         "embedding_only": {
-          "median_p50": 11.15,
-          "p95": 13.25
+          "median_p50": 17.27,
+          "p95": 19.43
         },
         "search_only": {
-          "median_p50": 1.31,
-          "p95": 2.41
+          "median_p50": 1.76,
+          "p95": 3.47
         }
       },
       "index_statistics": {
