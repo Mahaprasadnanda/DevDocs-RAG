@@ -15,10 +15,10 @@ DevDocs RAG features an official, configurable documentation registry supporting
 | **Django** | `django` | Django | 6.1 | https://docs.djangoproject.com/en/stable/ | 5 | 213 |
 | **Flask** | `flask` | Flask | 3.1 | https://flask.palletsprojects.com/ | 4 | 110 |
 | **Pydantic** | `pydantic` | Pydantic | 2.10 | https://docs.pydantic.dev/latest/ | 4 | 153 |
-| **Spring Boot** | `spring-boot` | Spring Boot | 3.4 | https://docs.spring.io/spring-boot/index.html | 6 | 237 |
+| **Spring Boot** | `spring-boot` | Spring Boot | 3.4 | https://docs.spring.io/spring-boot/index.html | 13 | 376 |
 | **Node.js** | `nodejs` | Node.js | 22.x | https://nodejs.org/docs/latest/api/ | 6 | 1,111 |
 | **Go** | `go` | Go (Golang) | 1.24 | https://go.dev/doc/ | 4 | 214 |
-| **Total Corpus** | — | — | — | — | **39** | **2,316** |
+| **Total Corpus** | — | — | — | — | **46** | **2,455** |
 
 ---
 
@@ -267,33 +267,52 @@ Content-Type: application/json
 
 ---
 
-## 5. Retrieval Benchmark Evaluation
+## 5. Retrieval Methodology & Benchmark Evaluation
 
-The evaluation benchmark evaluated 44 diverse queries across all 8 indexed technologies and out-of-domain categories using the unified 2,316-chunk FAISS index with `all-MiniLM-L6-v2`:
+### Retrieval Backends
+DevDocs RAG supports three retrieval backends sharing a unified `RetrievalService` interface (`backend/app/retrieval/service.py`):
+1. **`semantic` (Default):** Dense cosine similarity over L2-normalized 384d `all-MiniLM-L6-v2` embeddings in FAISS `IndexFlatIP`, with configurable `RETRIEVAL_MIN_SCORE` (default `0.30`).
+2. **`bm25`:** Pure-Python Okapi BM25 (`k1=1.5, b=0.75`) with technical identifier tokenization (`backend/app/retrieval/bm25.py`).
+3. **`hybrid`:** Reciprocal Rank Fusion (`RRF(d) = Σ 1 / (k + rank(d))`, default `rrf_k=60`) combining FAISS semantic candidates and BM25 lexical candidates while preserving semantic OOD relevance gating.
 
-### Overall Metrics
-- **Evaluated Queries:** 44 total (40 in-domain, 4 out-of-domain)
-- **Recall@1:** **85.00%** (34/40)
-- **Recall@3:** **97.50%** (39/40)
-- **Recall@5:** **100.00%** (40/40)
-- **Mean Reciprocal Rank (MRR):** **0.9146**
-- **Abstention Rate (Out-of-Domain):** **50.00%** (strict similarity cutoff filtering at `min_score = 0.30`)
-- **End-to-End Retrieval Latency (p50):** **14.80 ms**
-- **End-to-End Retrieval Latency (p95):** **17.16 ms**
-- **Embedding Latency (p50):** **15.66 ms**
-- **FAISS Search Latency (p50):** **0.28 ms**
+### Evaluation Metric Definitions (Document-Level)
+For each answerable query $q$, let $R(q)$ be the set of all verified relevant `document_id`s and $D_K(q)$ be the deduplicated top-$K$ retrieved `document_id`s:
+- **Recall@K:** $\frac{|R(q) \cap D_K(q)|}{|R(q)|}$ — measures completeness across all known relevant documents.
+- **Hit Rate@K:** $1$ if $|R(q) \cap D_K(q)| > 0$ else $0$ — measures whether at least one relevant document appears in top $K$.
+- **Precision@K:** $\frac{|R(q) \cap D_K(q)|}{K}$ (standard fixed-$K$ denominator; retrieved-normalized variant also computed).
+- **MRR:** Mean of $1 / \text{rank}_1(q)$ where $\text{rank}_1(q)$ is the 1-based rank of the first relevant document ($0$ if none).
+- **nDCG@K:** Normalized Discounted Cumulative Gain using $(2^{\text{rel}_i} - 1) / \log_2(i + 1)$ supporting both graded and binary relevance.
+- **OOD Abstention Metrics:** Treats unanswerable/OOD queries that abstain (0 chunks above `min_score`) as positive (`TP`), reporting OOD TPR (Recall), In-Domain False Rejection Rate (`FPR`), OOD Precision, OOD F1, and Confusion Matrix.
 
-### Per-Technology Retrieval Breakdown
-| Technology | Queries (N) | Recall@1 | Recall@3 | Recall@5 | MRR |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Django** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **Flask** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **Go (Golang)** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **Pydantic** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **React** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **Spring Boot** | 4 | 100.0% | 100.0% | 100.0% | 1.0000 |
-| **Node.js** | 4 | 75.0% | 100.0% | 100.0% | 0.8750 |
-| **FastAPI** | 12 | 58.3% | 91.7% | 100.0% | 0.7569 |
+> **Important Historical Correction:** Earlier reports listed `100% Recall@5` on the 44-query legacy dataset (`retrieval_eval_dataset.json`), which actually measured **Hit Rate@K** rather than document-level **Recall@K**. Those numbers are separated below from the corrected legacy evaluation and the new 260-query benchmark (`benchmark_dataset_v2.json`).
+
+### Benchmark Results Summary
+
+#### A. Legacy 44-Query Dataset (`retrieval_eval_dataset.json`, Global Semantic, `min_score=0.30`)
+| Run | Corpus Chunks | Doc Recall@1 | Hit Rate@1 | Doc Recall@5 | Hit Rate@5 | MRR | nDCG@5 | OOD TPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Historical (pre-fix, HitRate labeled as Recall) | 2,316 | — | 85.00% | — | 100.00% | 0.9146 | — | 50.00% |
+| **Corrected Legacy Evaluation** | 2,455 | **80.00%** | **82.50%** | **100.00%** | **100.00%** | **0.9021** | **0.9271** | **50.00%** |
+
+#### B. New 260-Query Benchmark (`benchmark_dataset_v2.json`) — Held-Out `test` Split (N=133: 120 in-domain, 13 OOD)
+See [`backend/data/eval/DATASET_README.md`](backend/data/eval/DATASET_README.md) and [`backend/data/eval/benchmark_report.md`](backend/data/eval/benchmark_report.md) for full details, including `val` split (N=64) threshold calibration.
+
+| Configuration | `min_score` | Recall@1 | Recall@3 | Recall@5 | HitRate@5 | Precision@5 | MRR | nDCG@5 | OOD TPR | In-Domain FRR | OOD F1 | p50 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semantic_global` | 0.30 | 81.46% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9667 | 0.9318 | 7.69% | 0.00% | 0.1429 | 11.56 |
+| `semantic_filtered` | 0.30 | 83.12% | 93.68% | 94.24% | 100.00% | 23.67% | 0.9750 | 0.9391 | 7.69% | 0.00% | 0.1429 | 11.90 |
+| `semantic_auto` | 0.30 | 83.12% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9750 | 0.9379 | 7.69% | 0.00% | 0.1429 | 12.58 |
+| `bm25_global` | 0.00 | 75.62% | 90.69% | 91.81% | 98.33% | 22.83% | 0.9264 | 0.8961 | 0.00% | 0.00% | 0.0000 | 0.69 |
+| `bm25_filtered` | 0.00 | 78.54% | 93.33% | 94.58% | 100.00% | 23.83% | 0.9528 | 0.9233 | 0.00% | 0.00% | 0.0000 | 0.56 |
+| `hybrid_global` (`rrf_k=60`) | 0.30 | 82.57% | 93.54% | 94.79% | 100.00% | 23.83% | 0.9736 | 0.9437 | 7.69% | 0.00% | 0.1429 | 14.23 |
+| `hybrid_filtered` (`rrf_k=60`) | 0.30 | 83.82% | 93.13% | 93.96% | 100.00% | 23.50% | 0.9833 | 0.9451 | 7.69% | 0.00% | 0.1429 | 17.08 |
+| `semantic_global` (`val`-calibrated) | 0.45 | 81.46% | 93.26% | 93.82% | 100.00% | 23.50% | 0.9667 | 0.9318 | **61.54%** | **0.00%** | **0.7619** | 15.33 |
+| `hybrid_global` (`val`-calibrated) | 0.45 | 82.57% | 93.54% | **95.07%** | 100.00% | **24.00%** | 0.9736 | **0.9453** | **61.54%** | **0.00%** | **0.7619** | 17.29 |
+
+### Known Limitations
+- **OOD Similarity Overlap:** Related-but-unindexed queries (e.g., Flask-SQLAlchemy, FastAPI WebSockets) share domain vocabulary with indexed pages and score `0.30–0.44` under `all-MiniLM-L6-v2`. Calibrating `min_score` on `val` from `0.30` to `0.45` improves held-out OOD TPR from `7.69%` to `61.54%` with `0.00%` In-Domain False Rejection Rate.
+- **Benchmark Provenance:** `benchmark_dataset_v2.json` is machine-assisted and verified against indexed metadata rather than drawn from an external production query log.
+- **Semantic Entailment:** Citation validation verifies source ID allowlists and URL domains, not full semantic NLI entailment of every sentence.
 
 ---
 
@@ -362,25 +381,33 @@ npm run dev
 
 ## 7. Verification & Test Execution
 
-### Running Backend Unit & Regression Tests (169 Tests)
+### Running Backend Unit & Regression Tests (188 Tests)
 ```powershell
-cd backend
-python -m pytest tests/ -v
+.venv\Scripts\python.exe -m pytest backend/tests/ -v
 ```
-*All 169 tests pass with 100% success rate across registry, ingestion, extraction, chunking, vector index, semantic retrieval, RAG generation, debugging assistant, and backward compatibility.*
+*All 188 tests pass across registry, ingestion, extraction, chunking, vector index, BM25/hybrid retrieval, evaluation metrics, citation validation, RAG generation, and debugging assistant.*
 
-### Running Multi-Technology Retrieval Benchmark Evaluation
+### Running Retrieval & OOD Benchmark Evaluation
 ```powershell
-cd backend
-python scripts/evaluate_retrieval.py
-```
-*Results are written to `backend/data/eval/retrieval_eval_results.json`.*
+# Corrected legacy 44-query evaluation
+.venv\Scripts\python.exe backend/scripts/evaluate_retrieval.py --dataset data/eval/retrieval_eval_dataset.json
 
-### Building and Linting Frontend
+# Held-out v2 benchmark (e.g., Hybrid RRF with global or filtered mode)
+.venv\Scripts\python.exe backend/scripts/evaluate_retrieval.py `
+  --dataset data/eval/benchmark_dataset_v2.json `
+  --split test `
+  --backend hybrid `
+  --filter-mode global `
+  --min-score 0.45 `
+  --output data/eval/benchmark_hybrid_test.json
+```
+
+### Building, Linting, and Testing Frontend
 ```powershell
 cd frontend
 npm run lint    # Oxlint check (0 errors, 0 warnings)
 npm run build   # TypeScript compilation & Vite bundle
+npm test        # 22 unit & regression tests via Node test runner
 ```
 
 ---
@@ -389,12 +416,11 @@ npm run build   # TypeScript compilation & Vite bundle
 
 | Verification Area | Status | Evidence |
 | :--- | :--- | :--- |
-| **Backend Test Suite** | Passed | 169 / 169 tests passing in pytest |
+| **Backend Test Suite** | Passed | 188 / 188 tests passing in pytest |
 | **Official Tech Registry** | Verified | 8 technologies configured with approved hosts, versions & strategies |
-| **Vector Store Index** | Built | 2,316 chunks indexed in unified FAISS store without corruption |
-| **Frontend TypeScript** | Passed | `tsc -b` compiled cleanly |
+| **Vector Store Index** | Built | 2,455 chunks across 46 documents indexed in unified FAISS store |
+| **Frontend TypeScript & Tests** | Passed | `tsc -b`, `vite build`, and 22/22 unit tests passing |
 | **Frontend Linter** | Passed | Oxlint verified with 0 errors, 0 warnings |
-| **Retrieval Recall@5** | Passed | 100.00% across all in-domain multi-technology benchmark queries |
-| **Retrieval MRR** | Passed | 0.9146 mean reciprocal rank |
-| **Docker Compose** | Healthy | Both `devdocs-backend` and `devdocs-frontend` running and passing healthchecks |
+| **Held-Out Test Benchmark (`v2`)** | Measured | `hybrid_global` (`min_score=0.45`): 95.07% Doc Recall@5, 0.9736 MRR, 61.54% OOD TPR, 0.00% FRR |
+| **Docker Compose** | Available | `devdocs-backend` and `devdocs-frontend` verified |
 | **Security & Secrets** | Verified | No API keys committed; clean `.env.example` template; diagnostic secrets redacted |
