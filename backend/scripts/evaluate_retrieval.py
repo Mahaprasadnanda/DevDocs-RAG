@@ -1,10 +1,17 @@
-import os
-import sys
-import json
-import time
+"""
+Reproducible Retrieval & OOD Evaluation Benchmark CLI for DevDocs RAG.
+
+Computes document-level Recall@K, HitRate@K, Precision@K, MRR, nDCG@K,
+and Out-of-Domain (OOD) abstention metrics across semantic, BM25, and hybrid backends.
+"""
 import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import time
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # Ensure backend root is on sys.path
 backend_root = Path(__file__).resolve().parent.parent
@@ -12,6 +19,18 @@ if str(backend_root) not in sys.path:
     sys.path.insert(0, str(backend_root))
 
 from app.core.config import settings
+from app.retrieval.metrics import (
+    build_url_to_doc_id_map,
+    compute_hit_rate_at_k,
+    compute_ndcg_at_k,
+    compute_ood_metrics,
+    compute_precision_at_k,
+    compute_recall_at_k,
+    compute_reciprocal_rank,
+    deduplicate_retrieved_docs,
+    resolve_relevant_doc_ids,
+    validate_dataset_ground_truth,
+)
 from app.retrieval.service import retrieval_service
 
 
@@ -28,11 +47,107 @@ def calculate_percentile(values: List[float], percentile: float) -> float:
     return sorted_vals[f]
 
 
+def _get_git_sha() -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(backend_root.parent),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        return out.strip()
+    except Exception:
+        return "unknown"
+
+
+def _compute_file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _execute_retrieval(
+    query: str,
+    top_k: int,
+    min_score: Optional[float],
+    technology: Optional[str],
+    retrieval_mode: str,
+    rrf_k: int,
+) -> Tuple[List[Any], Dict[str, float]]:
+    """Invoke retrieval_service, supporting both real RetrievalService and test mocks."""
+    if hasattr(retrieval_service, "retrieve_with_stats"):
+        res = retrieval_service.retrieve_with_stats(
+            query=query,
+            top_k=top_k,
+            min_score=min_score,
+            technology=technology,
+            retrieval_mode=retrieval_mode,
+            rrf_k=rrf_k,
+        )
+        if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], dict):
+            return res
+
+    t0 = time.perf_counter()
+    kwargs: Dict[str, Any] = {"top_k": top_k, "min_score": min_score}
+    if technology is not None:
+        kwargs["technology"] = technology
+    results = retrieval_service.retrieve(query, **kwargs)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    return results, {"embed_ms": 0.0, "search_ms": 0.0, "total_ms": round(elapsed_ms, 3)}
+
+
+def _aggregate_group_metrics(group_items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Aggregate retrieval and OOD metrics for a list of per-query result dicts."""
+    in_domain = [q for q in group_items if q["answerable"] and not q.get("invalid_ground_truth")]
+    ood = [q for q in group_items if not q["answerable"]]
+    n_in = len(in_domain)
+
+    def _mean(key: str) -> Optional[float]:
+        if n_in == 0:
+            return None
+        return round(sum(q[key] for q in in_domain) / n_in, 4)
+
+    tp = sum(1 for q in ood if q.get("abstained_correctly"))
+    fn = len(ood) - tp
+    fp = sum(1 for q in in_domain if q["chunks_retrieved"] == 0)
+    tn = n_in - fp
+    ood_stats = compute_ood_metrics(tp=tp, fp=fp, tn=tn, fn=fn)
+
+    return {
+        "queries": len(group_items),
+        "in_domain_queries": n_in,
+        "out_of_domain_queries": len(ood),
+        "recall_at_1": _mean("recall_at_1"),
+        "recall_at_3": _mean("recall_at_3"),
+        "recall_at_5": _mean("recall_at_5"),
+        "hit_rate_at_1": _mean("hit_rate_at_1"),
+        "hit_rate_at_3": _mean("hit_rate_at_3"),
+        "hit_rate_at_5": _mean("hit_rate_at_5"),
+        "precision_at_1": _mean("precision_at_1"),
+        "precision_at_3": _mean("precision_at_3"),
+        "precision_at_5": _mean("precision_at_5"),
+        "mrr": _mean("reciprocal_rank"),
+        "ndcg_at_1": _mean("ndcg_at_1"),
+        "ndcg_at_3": _mean("ndcg_at_3"),
+        "ndcg_at_5": _mean("ndcg_at_5"),
+        "abstention_rate": ood_stats["abstention_rate"] if ood else None,
+        "in_domain_false_rejection_rate": ood_stats["in_domain_false_rejection_rate"] if n_in > 0 else None,
+    }
+
+
 def run_evaluation(
     dataset_path: str = "data/eval/retrieval_eval_dataset.json",
     output_path: str = "data/eval/retrieval_eval_results.json",
     top_k: int = 8,
-    min_score: Optional[float] = None
+    min_score: Optional[float] = None,
+    retrieval_backend: str = "semantic",
+    filter_mode: str = "global",
+    split: str = "all",
+    rrf_k: int = 60,
+    compare_path: Optional[str] = None,
+    quiet: bool = False,
 ) -> Dict[str, Any]:
     dataset_file = Path(dataset_path)
     if not dataset_file.is_absolute():
@@ -42,310 +157,288 @@ def run_evaluation(
         raise FileNotFoundError(f"Evaluation dataset not found at: {dataset_file}")
 
     with open(dataset_file, "r", encoding="utf-8") as f:
-        dataset = json.load(f)
+        raw_dataset = json.load(f)
 
-    # Use configured default if not explicitly specified
+    if split != "all":
+        dataset = [item for item in raw_dataset if item.get("split") == split]
+        if not dataset:
+            raise ValueError(f"No queries found for split='{split}' in {dataset_file}")
+    else:
+        dataset = raw_dataset
+
     effective_min_score = min_score if min_score is not None else settings.RETRIEVAL_MIN_SCORE
 
-    print("================================================================================")
-    print("           DevDocs RAG — Semantic Retrieval Evaluation Benchmark                ")
-    print("================================================================================")
-    print(f"Dataset path:           {dataset_file}")
-    print(f"Total test queries:     {len(dataset)}")
-    print(f"Retrieval top_k:        {top_k}")
-    print(f"Relevance cutoff score: {effective_min_score}")
-    print(f"Embedding model:        {settings.EMBEDDING_MODEL_NAME}")
-    print(f"Index directory:        {settings.INDEX_OUTPUT_DIR}")
-    print("--------------------------------------------------------------------------------\n")
+    # Load index and build URL -> document_id mapping
+    retrieval_service._ensure_loaded()
+    metadata_list = getattr(retrieval_service.store, "metadata", []) or []
+    url_to_doc_ids = build_url_to_doc_id_map(metadata_list)
+
+    manifest_path = Path(retrieval_service.store.manifest_path)
+    index_manifest: Dict[str, Any] = {}
+    if manifest_path.exists():
+        with open(manifest_path, "r", encoding="utf-8") as mf:
+            index_manifest = json.load(mf)
+
+    gt_validation = validate_dataset_ground_truth(dataset, url_to_doc_ids=url_to_doc_ids)
+
+    if not quiet:
+        print("=" * 80)
+        print("           DevDocs RAG — Retrieval & OOD Evaluation Benchmark")
+        print("=" * 80)
+        print(f"Dataset:        {dataset_file} (split={split}, N={len(dataset)})")
+        print(f"Backend:        {retrieval_backend} (rrf_k={rrf_k}) | Filter mode: {filter_mode}")
+        print(f"Top-K:          {top_k} | Min Score: {effective_min_score}")
+        print(f"Embed Model:    {settings.EMBEDDING_MODEL_NAME}")
+        print("-" * 80)
 
     query_results: List[Dict[str, Any]] = []
     e2e_latencies: List[float] = []
     embed_latencies: List[float] = []
     search_latencies: List[float] = []
 
-    in_domain_count = 0
-    out_of_domain_count = 0
-    recall_at_1_count = 0
-    recall_at_3_count = 0
-    recall_at_5_count = 0
-    reciprocal_ranks: List[float] = []
-    abstention_success_count = 0
-
-    # Ensure index is loaded
-    retrieval_service._ensure_loaded()
-    manifest_path = Path(retrieval_service.store.manifest_path)
-    index_manifest = {}
-    if manifest_path.exists():
-        with open(manifest_path, "r", encoding="utf-8") as mf:
-            index_manifest = json.load(mf)
-
     for item in dataset:
         qid = item["id"]
         query = item["query"]
         category = item.get("category", "general")
-        is_answerable = item.get("answerable", True)
-        expected_doc_ids = set(item.get("expected_document_ids", []))
-        expected_urls = set(item.get("expected_urls", []))
+        tech = item.get("technology", "unknown")
+        is_answerable = bool(item.get("answerable", True))
 
-        # 1. Measure query embedding latency
-        t0 = time.perf_counter()
-        query_vector = retrieval_service.embedder.encode([query.strip()], batch_size=1)
-        t_embed = (time.perf_counter() - t0) * 1000.0  # ms
+        relevant_doc_ids, relevance_grades, gt_warnings = resolve_relevant_doc_ids(
+            expected_doc_ids=item.get("expected_document_ids"),
+            expected_urls=item.get("expected_urls"),
+            url_to_doc_ids=url_to_doc_ids,
+            relevance_grades=item.get("relevance_grades"),
+        )
+        invalid_gt = is_answerable and len(relevant_doc_ids) == 0
 
-        # 2. Measure FAISS search latency
-        k_search = min(top_k, retrieval_service.store.index.ntotal)
-        t1 = time.perf_counter()
-        distances, indices = retrieval_service.store.index.search(query_vector, k_search)
-        t_search = (time.perf_counter() - t1) * 1000.0  # ms
+        # Determine technology filter argument based on filter_mode
+        tech_arg: Optional[str] = None
+        if filter_mode == "filtered":
+            if tech and tech not in ("unknown", "cross-tech", "auto"):
+                tech_arg = tech
+        elif filter_mode == "auto":
+            tech_arg = "auto"
 
-        # 3. Overall retrieval with filtering
-        t_start = time.perf_counter()
-        retrieved_chunks = retrieval_service.retrieve(query, top_k=top_k, min_score=effective_min_score)
-        t_total = (time.perf_counter() - t_start) * 1000.0  # ms
+        retrieved_chunks, timings = _execute_retrieval(
+            query=query,
+            top_k=top_k,
+            min_score=effective_min_score,
+            technology=tech_arg,
+            retrieval_mode=retrieval_backend,
+            rrf_k=rrf_k,
+        )
 
-        e2e_latencies.append(t_total)
-        embed_latencies.append(t_embed)
-        search_latencies.append(t_search)
+        e2e_latencies.append(timings["total_ms"])
+        embed_latencies.append(timings["embed_ms"])
+        search_latencies.append(timings["search_ms"])
 
-        # Document-level ranking: collapse multiple chunks from the same document
-        unique_retrieved_docs: List[Dict[str, Any]] = []
-        seen_doc_ids = set()
+        unique_docs = deduplicate_retrieved_docs(retrieved_chunks)
+        retrieved_doc_ids = [d["document_id"] for d in unique_docs]
 
-        for chunk in retrieved_chunks:
-            if chunk.document_id not in seen_doc_ids:
-                seen_doc_ids.add(chunk.document_id)
-                unique_retrieved_docs.append({
-                    "document_id": chunk.document_id,
-                    "source_url": chunk.source_url,
-                    "score": chunk.score
-                })
+        rr, first_rank = compute_reciprocal_rank(relevant_doc_ids, retrieved_doc_ids)
 
-        # Evaluate match
-        first_relevant_rank: Optional[int] = None
-        for rank_idx, doc_info in enumerate(unique_retrieved_docs, start=1):
-            doc_id_match = doc_info["document_id"] in expected_doc_ids
-            url_match = str(doc_info["source_url"]).rstrip("/") in {u.rstrip("/") for u in expected_urls}
-            if doc_id_match or url_match:
-                if first_relevant_rank is None:
-                    first_relevant_rank = rank_idx
-
-        q_res = {
+        q_res: Dict[str, Any] = {
             "id": qid,
             "query": query,
+            "technology": tech,
             "category": category,
+            "split": item.get("split", "all"),
             "answerable": is_answerable,
-            "latency_ms": round(t_total, 2),
-            "embed_ms": round(t_embed, 2),
-            "search_ms": round(t_search, 2),
+            "invalid_ground_truth": invalid_gt,
+            "ground_truth_warnings": gt_warnings,
+            "relevant_doc_count": len(relevant_doc_ids),
+            "latency_ms": round(timings["total_ms"], 2),
+            "embed_ms": round(timings["embed_ms"], 2),
+            "search_ms": round(timings["search_ms"], 2),
             "chunks_retrieved": len(retrieved_chunks),
-            "unique_docs_retrieved": len(unique_retrieved_docs),
+            "unique_docs_retrieved": len(unique_docs),
             "top_doc_score": retrieved_chunks[0].score if retrieved_chunks else None,
-            "first_relevant_rank": first_relevant_rank,
-            "retrieved_docs": [d["document_id"] for d in unique_retrieved_docs]
+            "first_relevant_rank": first_rank,
+            "retrieved_docs": retrieved_doc_ids,
         }
 
         if is_answerable:
-            in_domain_count += 1
-            if first_relevant_rank == 1:
-                recall_at_1_count += 1
-            if first_relevant_rank is not None and first_relevant_rank <= 3:
-                recall_at_3_count += 1
-            if first_relevant_rank is not None and first_relevant_rank <= 5:
-                recall_at_5_count += 1
-
-            rr = (1.0 / first_relevant_rank) if first_relevant_rank is not None else 0.0
-            reciprocal_ranks.append(rr)
+            q_res["recall_at_1"] = round(compute_recall_at_k(relevant_doc_ids, retrieved_doc_ids, 1), 4)
+            q_res["recall_at_3"] = round(compute_recall_at_k(relevant_doc_ids, retrieved_doc_ids, 3), 4)
+            q_res["recall_at_5"] = round(compute_recall_at_k(relevant_doc_ids, retrieved_doc_ids, 5), 4)
+            q_res["hit_rate_at_1"] = compute_hit_rate_at_k(relevant_doc_ids, retrieved_doc_ids, 1)
+            q_res["hit_rate_at_3"] = compute_hit_rate_at_k(relevant_doc_ids, retrieved_doc_ids, 3)
+            q_res["hit_rate_at_5"] = compute_hit_rate_at_k(relevant_doc_ids, retrieved_doc_ids, 5)
+            q_res["precision_at_1"] = round(compute_precision_at_k(relevant_doc_ids, retrieved_doc_ids, 1), 4)
+            q_res["precision_at_3"] = round(compute_precision_at_k(relevant_doc_ids, retrieved_doc_ids, 3), 4)
+            q_res["precision_at_5"] = round(compute_precision_at_k(relevant_doc_ids, retrieved_doc_ids, 5), 4)
+            q_res["precision_at_5_norm"] = round(
+                compute_precision_at_k(relevant_doc_ids, retrieved_doc_ids, 5, normalize_by_retrieved=True), 4
+            )
             q_res["reciprocal_rank"] = round(rr, 4)
+            q_res["ndcg_at_1"] = round(compute_ndcg_at_k(relevance_grades, retrieved_doc_ids, 1), 4)
+            q_res["ndcg_at_3"] = round(compute_ndcg_at_k(relevance_grades, retrieved_doc_ids, 3), 4)
+            q_res["ndcg_at_5"] = round(compute_ndcg_at_k(relevance_grades, retrieved_doc_ids, 5), 4)
         else:
-            out_of_domain_count += 1
-            # Out-of-domain query successfully abstained if 0 chunks passed threshold
-            is_abstained = len(retrieved_chunks) == 0
-            if is_abstained:
-                abstention_success_count += 1
-            q_res["abstained_correctly"] = is_abstained
+            q_res["abstained_correctly"] = len(retrieved_chunks) == 0
 
         query_results.append(q_res)
 
-    # Compute aggregate metrics
-    recall_at_1 = (recall_at_1_count / in_domain_count) if in_domain_count > 0 else 0.0
-    recall_at_3 = (recall_at_3_count / in_domain_count) if in_domain_count > 0 else 0.0
-    recall_at_5 = (recall_at_5_count / in_domain_count) if in_domain_count > 0 else 0.0
-    mrr = (sum(reciprocal_ranks) / in_domain_count) if in_domain_count > 0 else 0.0
-    abstention_rate = (abstention_success_count / out_of_domain_count) if out_of_domain_count > 0 else 0.0
+    overall = _aggregate_group_metrics(query_results)
+    valid_in_domain = [q for q in query_results if q["answerable"] and not q["invalid_ground_truth"]]
+    ood_queries = [q for q in query_results if not q["answerable"]]
 
-    latency_p50 = calculate_percentile(e2e_latencies, 50)
-    latency_p95 = calculate_percentile(e2e_latencies, 95)
-    latency_mean = sum(e2e_latencies) / len(e2e_latencies) if e2e_latencies else 0.0
+    tp = sum(1 for q in ood_queries if q.get("abstained_correctly"))
+    fn = len(ood_queries) - tp
+    fp = sum(1 for q in valid_in_domain if q["chunks_retrieved"] == 0)
+    tn = len(valid_in_domain) - fp
+    ood_metrics = compute_ood_metrics(tp=tp, fp=fp, tn=tn, fn=fn)
 
-    embed_p50 = calculate_percentile(embed_latencies, 50)
-    embed_p95 = calculate_percentile(embed_latencies, 95)
+    # Group by technology and category
+    by_tech: Dict[str, Any] = {}
+    for tech_key in sorted({q["technology"] for q in query_results}):
+        by_tech[tech_key] = _aggregate_group_metrics([q for q in query_results if q["technology"] == tech_key])
 
-    search_p50 = calculate_percentile(search_latencies, 50)
-    search_p95 = calculate_percentile(search_latencies, 95)
+    by_category: Dict[str, Any] = {}
+    for cat_key in sorted({q["category"] for q in query_results}):
+        by_category[cat_key] = _aggregate_group_metrics([q for q in query_results if q["category"] == cat_key])
 
-    # Measure index file sizes on disk
+    # Index disk usage
     index_files = {}
     total_index_bytes = 0
     index_dir_path = Path(settings.INDEX_OUTPUT_DIR)
     if not index_dir_path.is_absolute():
         index_dir_path = backend_root / settings.INDEX_OUTPUT_DIR
     if index_dir_path.exists():
-        for f in index_dir_path.iterdir():
-            if f.is_file():
-                size = f.stat().st_size
-                index_files[f.name] = size
-                total_index_bytes += size
+        for f_path in index_dir_path.iterdir():
+            if f_path.is_file():
+                sz = f_path.stat().st_size
+                index_files[f_path.name] = sz
+                total_index_bytes += sz
 
-    # Compute per-technology metrics
-    tech_stats: Dict[str, Dict[str, Any]] = {}
-    for item, q_res in zip(dataset, query_results):
-        t = item.get("technology", "fastapi")
-        if t not in tech_stats:
-            tech_stats[t] = {
-                "queries": 0,
-                "in_domain": 0,
-                "recall_1": 0,
-                "recall_3": 0,
-                "recall_5": 0,
-                "rr_sum": 0.0,
-                "out_of_domain": 0,
-                "abstained": 0
-            }
-        stats = tech_stats[t]
-        stats["queries"] += 1
-        if item.get("answerable", True):
-            stats["in_domain"] += 1
-            if q_res.get("first_relevant_rank") == 1:
-                stats["recall_1"] += 1
-            if q_res.get("first_relevant_rank") is not None and q_res["first_relevant_rank"] <= 3:
-                stats["recall_3"] += 1
-            if q_res.get("first_relevant_rank") is not None and q_res["first_relevant_rank"] <= 5:
-                stats["recall_5"] += 1
-            stats["rr_sum"] += q_res.get("reciprocal_rank", 0.0)
-        else:
-            stats["out_of_domain"] += 1
-            if q_res.get("abstained_correctly"):
-                stats["abstained"] += 1
-
-    by_tech_summary = {}
-    for t, s in tech_stats.items():
-        in_d = s["in_domain"]
-        by_tech_summary[t] = {
-            "queries": s["queries"],
-            "recall_at_1": round(s["recall_1"] / in_d, 4) if in_d > 0 else None,
-            "recall_at_3": round(s["recall_3"] / in_d, 4) if in_d > 0 else None,
-            "recall_at_5": round(s["recall_5"] / in_d, 4) if in_d > 0 else None,
-            "mrr": round(s["rr_sum"] / in_d, 4) if in_d > 0 else None,
-            "abstention_rate": round(s["abstained"] / s["out_of_domain"], 4) if s["out_of_domain"] > 0 else None
-        }
-
-    summary = {
+    summary: Dict[str, Any] = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "git_commit_sha": _get_git_sha(),
+        "dataset_path": str(dataset_file),
+        "dataset_sha256": _compute_file_sha256(dataset_file),
+        "split": split,
         "dataset_size": len(dataset),
-        "in_domain_queries": in_domain_count,
-        "out_of_domain_queries": out_of_domain_count,
+        "in_domain_queries": len(valid_in_domain),
+        "out_of_domain_queries": len(ood_queries),
         "retrieval_parameters": {
+            "backend": retrieval_backend,
+            "filter_mode": filter_mode,
+            "rrf_k": rrf_k if retrieval_backend == "hybrid" else None,
             "top_k": top_k,
             "min_score": effective_min_score,
-            "metric_level": "document-level (collapsed chunks)"
+            "metric_level": "document-level (deduplicated chunks)",
+            "precision_denominator": "fixed K",
+        },
+        "ground_truth_validation": {
+            "valid_answerable": gt_validation["valid_answerable"],
+            "invalid_answerable": gt_validation["invalid_answerable"],
+            "valid_ood": gt_validation["valid_ood"],
+            "issue_count": gt_validation["issue_count"],
         },
         "retrieval_quality": {
-            "recall_at_1": round(recall_at_1, 4),
-            "recall_at_3": round(recall_at_3, 4),
-            "recall_at_5": round(recall_at_5, 4),
-            "mean_reciprocal_rank_mrr": round(mrr, 4),
-            "in_domain_top1_matches": recall_at_1_count,
-            "in_domain_top3_matches": recall_at_3_count,
-            "in_domain_top5_matches": recall_at_5_count
+            "recall_at_1": overall["recall_at_1"] or 0.0,
+            "recall_at_3": overall["recall_at_3"] or 0.0,
+            "recall_at_5": overall["recall_at_5"] or 0.0,
+            "hit_rate_at_1": overall["hit_rate_at_1"] or 0.0,
+            "hit_rate_at_3": overall["hit_rate_at_3"] or 0.0,
+            "hit_rate_at_5": overall["hit_rate_at_5"] or 0.0,
+            "precision_at_1": overall["precision_at_1"] or 0.0,
+            "precision_at_3": overall["precision_at_3"] or 0.0,
+            "precision_at_5": overall["precision_at_5"] or 0.0,
+            "mean_reciprocal_rank_mrr": overall["mrr"] or 0.0,
+            "ndcg_at_1": overall["ndcg_at_1"] or 0.0,
+            "ndcg_at_3": overall["ndcg_at_3"] or 0.0,
+            "ndcg_at_5": overall["ndcg_at_5"] or 0.0,
         },
-        "by_technology": by_tech_summary,
-        "abstention_quality": {
-            "out_of_domain_total": out_of_domain_count,
-            "out_of_domain_abstained": abstention_success_count,
-            "abstention_rate": round(abstention_rate, 4)
-        },
+        "abstention_quality": ood_metrics,
+        "by_technology": by_tech,
+        "by_category": by_category,
         "latency_ms": {
             "end_to_end": {
-                "mean": round(latency_mean, 2),
-                "median_p50": round(latency_p50, 2),
-                "p95": round(latency_p95, 2)
+                "mean": round(sum(e2e_latencies) / len(e2e_latencies), 2) if e2e_latencies else 0.0,
+                "median_p50": round(calculate_percentile(e2e_latencies, 50), 2),
+                "p95": round(calculate_percentile(e2e_latencies, 95), 2),
             },
             "embedding_only": {
-                "median_p50": round(embed_p50, 2),
-                "p95": round(embed_p95, 2)
+                "median_p50": round(calculate_percentile(embed_latencies, 50), 2),
+                "p95": round(calculate_percentile(embed_latencies, 95), 2),
             },
-            "faiss_search_only": {
-                "median_p50": round(search_p50, 2),
-                "p95": round(search_p95, 2)
-            }
+            "search_only": {
+                "median_p50": round(calculate_percentile(search_latencies, 50), 2),
+                "p95": round(calculate_percentile(search_latencies, 95), 2),
+            },
         },
         "index_statistics": {
             "model_name": settings.EMBEDDING_MODEL_NAME,
-            "vector_dimension": index_manifest.get("dimension", 384) if index_manifest else 384,
-            "total_vectors": index_manifest.get("vector_count", len(retrieval_service.store.metadata)) if index_manifest else len(retrieval_service.store.metadata),
-            "total_documents": index_manifest.get("total_documents", len(retrieval_service.store.metadata)),
+            "vector_dimension": index_manifest.get("dimension", 384),
+            "total_vectors": index_manifest.get("vector_count", len(metadata_list)),
             "technologies": index_manifest.get("technologies", []),
             "index_disk_bytes": total_index_bytes,
-            "index_files": index_files
-        }
+            "index_files": index_files,
+        },
     }
 
-    results_data = {
-        "summary": summary,
-        "query_results": query_results
-    }
+    results_data = {"summary": summary, "query_results": query_results}
 
-    # Write machine-readable JSON
     output_file = Path(output_path)
     if not output_file.is_absolute():
         output_file = backend_root / output_path
     output_file.parent.mkdir(parents=True, exist_ok=True)
-
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(results_data, f, indent=2)
 
-    # Print human-readable summary
-    print("--------------------------------------------------------------------------------")
-    print("                           EVALUATION SUMMARY RESULTS                           ")
-    print("--------------------------------------------------------------------------------")
-    print(f"Evaluated Queries:          {len(dataset)} total ({in_domain_count} in-domain, {out_of_domain_count} out-of-domain)")
-    print(f"Recall@1:                   {recall_at_1 * 100:.2f}% ({recall_at_1_count}/{in_domain_count})")
-    print(f"Recall@3:                   {recall_at_3 * 100:.2f}% ({recall_at_3_count}/{in_domain_count})")
-    print(f"Recall@5:                   {recall_at_5 * 100:.2f}% ({recall_at_5_count}/{in_domain_count})")
-    print(f"Mean Reciprocal Rank (MRR): {mrr:.4f}")
-    print(f"Abstention Filter Rate:     {abstention_rate * 100:.2f}% ({abstention_success_count}/{out_of_domain_count})")
-    print("--------------------------------------------------------------------------------")
-    print("PER-TECHNOLOGY BREAKDOWN:")
-    for tech, t_data in sorted(by_tech_summary.items()):
-        if t_data["recall_at_1"] is not None:
-            print(f"  {tech:<14} R@1={t_data['recall_at_1']*100:5.1f}% | R@3={t_data['recall_at_3']*100:5.1f}% | R@5={t_data['recall_at_5']*100:5.1f}% | MRR={t_data['mrr']:.4f} (N={t_data['queries']})")
-        else:
-            print(f"  {tech:<14} Abstention={t_data['abstention_rate']*100:5.1f}% (N={t_data['queries']})")
-    print("--------------------------------------------------------------------------------")
-    print(f"E2E Latency (p50):          {latency_p50:.2f} ms")
-    print(f"E2E Latency (p95):          {latency_p95:.2f} ms")
-    print(f"Embedding Latency (p50):    {embed_p50:.2f} ms")
-    print(f"FAISS Search Latency (p50): {search_p50:.2f} ms")
-    print(f"Index Vector Count:         {summary['index_statistics']['total_vectors']}")
-    print(f"Index Disk Size:            {total_index_bytes / 1024:.1f} KB")
-    print("--------------------------------------------------------------------------------")
-    print(f"Machine-readable results saved to: {output_file}")
-    print("================================================================================")
+    if not quiet:
+        rq = summary["retrieval_quality"]
+        aq = summary["abstention_quality"]
+        print(f"In-Domain Queries: {len(valid_in_domain)} (Invalid GT: {gt_validation['invalid_answerable']}) | OOD Queries: {len(ood_queries)}")
+        print(f"Document Recall@1 / @3 / @5 : {rq['recall_at_1']*100:6.2f}% / {rq['recall_at_3']*100:6.2f}% / {rq['recall_at_5']*100:6.2f}%")
+        print(f"Hit Rate@1        / @3 / @5 : {rq['hit_rate_at_1']*100:6.2f}% / {rq['hit_rate_at_3']*100:6.2f}% / {rq['hit_rate_at_5']*100:6.2f}%")
+        print(f"Precision@1       / @3 / @5 : {rq['precision_at_1']*100:6.2f}% / {rq['precision_at_3']*100:6.2f}% / {rq['precision_at_5']*100:6.2f}%")
+        print(f"MRR                         : {rq['mean_reciprocal_rank_mrr']:.4f}")
+        print(f"nDCG@1            / @3 / @5 : {rq['ndcg_at_1']:.4f} / {rq['ndcg_at_3']:.4f} / {rq['ndcg_at_5']:.4f}")
+        print(f"OOD TPR (Recall) / FPR      : {aq['ood_true_positive_rate']*100:6.2f}% / {aq['ood_false_positive_rate']*100:6.2f}% | OOD F1: {aq['ood_f1']:.4f}")
+        print(f"E2E Latency (p50 / p95)     : {summary['latency_ms']['end_to_end']['median_p50']:.2f} ms / {summary['latency_ms']['end_to_end']['p95']:.2f} ms")
+        print(f"Saved results to: {output_file}")
+
+        if compare_path:
+            cmp_file = Path(compare_path)
+            if not cmp_file.is_absolute():
+                cmp_file = backend_root / compare_path
+            if cmp_file.exists():
+                with open(cmp_file, "r", encoding="utf-8") as cf:
+                    base = json.load(cf).get("summary", {}).get("retrieval_quality", {})
+                print("-" * 80)
+                print("COMPARISON VS BASELINE:")
+                for k in ("recall_at_1", "recall_at_3", "recall_at_5", "hit_rate_at_5", "mean_reciprocal_rank_mrr", "ndcg_at_5"):
+                    if k in base:
+                        diff = rq.get(k, 0.0) - base[k]
+                        print(f"  {k:<28}: {base[k]:.4f} -> {rq.get(k, 0.0):.4f} ({diff:+.4f})")
+        print("=" * 80)
 
     return results_data
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate semantic retrieval quality on DevDocs RAG index.")
+    parser = argparse.ArgumentParser(description="Evaluate DevDocs RAG retrieval & OOD quality.")
     parser.add_argument("--dataset", default="data/eval/retrieval_eval_dataset.json", help="Path to evaluation dataset JSON")
     parser.add_argument("--output", default="data/eval/retrieval_eval_results.json", help="Path to save evaluation results JSON")
     parser.add_argument("--top-k", type=int, default=8, help="Number of chunks to retrieve")
     parser.add_argument("--min-score", type=float, default=None, help="Relevance score threshold")
+    parser.add_argument("--backend", choices=["semantic", "bm25", "hybrid"], default="semantic", help="Retrieval backend")
+    parser.add_argument("--filter-mode", choices=["global", "filtered", "auto"], default="global", help="Technology filtering mode")
+    parser.add_argument("--split", choices=["all", "dev", "val", "test"], default="all", help="Dataset split to evaluate")
+    parser.add_argument("--rrf-k", type=int, default=60, help="Reciprocal Rank Fusion k constant")
+    parser.add_argument("--compare", default=None, help="Optional baseline results JSON for delta comparison")
     args = parser.parse_args()
 
     run_evaluation(
         dataset_path=args.dataset,
         output_path=args.output,
         top_k=args.top_k,
-        min_score=args.min_score
+        min_score=args.min_score,
+        retrieval_backend=args.backend,
+        filter_mode=args.filter_mode,
+        split=args.split,
+        rrf_k=args.rrf_k,
+        compare_path=args.compare,
     )
